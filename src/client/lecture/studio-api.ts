@@ -47,6 +47,10 @@ export const loadStudio = (refresh = false): Promise<StudioState> =>
 export const refreshStudio = (): Promise<StudioState> =>
   requestJson<StudioState>('/refresh', { method: 'POST' }, 90_000)
 
+/** 开/关本地克隆；关闭时宿主会结束 Python 工作进程并释放显存。 */
+export const setLocalStudio = (enabled: boolean): Promise<StudioState> =>
+  requestJson<StudioState>('/local', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled }) }, 90_000)
+
 export const importStudioVoice = (input: VoiceImportRequest): Promise<{ ok: true; voice: LocalVoiceView }> =>
   requestJson('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }, 180_000)
 

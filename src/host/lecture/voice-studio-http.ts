@@ -9,6 +9,7 @@ import { StudioError } from './voice-import.js'
 import type { VoiceStudio } from './voice-studio.js'
 
 const SampleSchema = z.object({ text: z.string().trim().max(VOICE_LIMITS.maxTextChars).optional() })
+const ToggleSchema = z.object({ enabled: z.boolean() })
 
 async function readJson(req: IncomingMessage, maxBytes: number): Promise<unknown> {
   const chunks: Buffer[] = []
@@ -31,6 +32,7 @@ export function statusOf(code: string): number {
   if (code === 'invalid-input' || code === 'unsupported-audio' || code === 'too-many-voices') return 400
   if (code === 'not-found') return 404
   if (code === 'busy' || code === 'not-ready' || code === 'duplicate-name') return 409
+  if (code === 'local-disabled') return 409
   if (code === 'engine-unavailable') return 503
   if (code === 'sample-failed' || code === 'local-failed' || code === 'local-missing') return 502
   if (code === 'local-busy') return 503
@@ -68,6 +70,11 @@ export function createStudioHandler(studio: VoiceStudio): ReturnType<typeof guar
         return sendJson(res, 200, await studio.state(refresh))
       }
       if (path === '/refresh' && method === 'POST') return sendJson(res, 200, await studio.refresh())
+      if (path === '/local' && method === 'POST') {
+        const parsed = ToggleSchema.safeParse(await readJson(req, 4096))
+        if (!parsed.success) throw new StudioError('invalid-input', 'enabled must be true or false')
+        return sendJson(res, 200, await studio.setLocalEnabled(parsed.data.enabled))
+      }
       if (path === '/import' && method === 'POST') {
         const body = await readJson(req, VOICE_LIMITS.maxBase64Chars + 64 * 1024)
         const voice = await studio.importVoice(body)

@@ -30,10 +30,12 @@ body[data-ds-dark-theme] .dt2-vs-backdrop { background: rgba(2, 5, 10, 0.66); }
 .dt2-vs-engine[data-state="ready"] { background: color-mix(in srgb, var(--dt2-green) 7%, var(--dt2-raised)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-green) 22%, transparent); }
 .dt2-vs-engine[data-state="missing"] { background: var(--dt2-amber-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-amber) 25%, transparent); }
 .dt2-vs-engine[data-state="error"] { background: var(--dt2-coral-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dt2-coral) 28%, transparent); }
+.dt2-vs-engine[data-state="disabled"] { background: var(--dt2-raised); box-shadow: inset 0 0 0 1px var(--dt2-line); }
 .dt2-vs-engine-dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: var(--dt2-press); color: var(--dt2-muted); }
 .dt2-vs-engine[data-state="ready"] .dt2-vs-engine-dot { background: var(--dt2-green); color: var(--dt2-raised); }
 .dt2-vs-engine[data-state="missing"] .dt2-vs-engine-dot { background: var(--dt2-amber); color: var(--dt2-raised); }
 .dt2-vs-engine[data-state="error"] .dt2-vs-engine-dot { background: var(--dt2-coral); color: var(--dt2-raised); }
+.dt2-vs-engine[data-state="disabled"] .dt2-vs-engine-dot { background: var(--dt2-press); color: var(--dt2-muted); }
 .dt2-vs-engine[data-state="loading"] .dt2-vs-engine-dot::after, .dt2-vs-engine[data-state="checking"] .dt2-vs-engine-dot::after { content: ''; width: 11px; height: 11px; border: 2px solid var(--dt2-faint); border-top-color: transparent; border-radius: 50%; animation: dt2-vs-spin 0.9s linear infinite; }
 .dt2-vs-engine-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dt2-vs-engine-main strong { font-size: 13px; font-weight: 600; line-height: 1.45; }
@@ -42,6 +44,14 @@ body[data-ds-dark-theme] .dt2-vs-backdrop { background: rgba(2, 5, 10, 0.66); }
 .dt2-vs-engine-raw { margin: 2px 0 0; color: var(--dt2-coral-ink); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .dt2-vs-engine-path { margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dt2-faint); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10.5px; line-height: 1.5; }
 .dt2-vs-refresh { flex: none; align-self: center; min-height: 30px; padding: 0 10px; gap: 5px; border-radius: 9px; font-size: 12px; }
+.dt2-vs-engine-actions { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; align-self: center; }
+.dt2-vs-engine-actions .dt2-vs-refresh { align-self: auto; min-height: 28px; padding: 0 8px; }
+.dt2-vs-off { display: flex; align-items: center; gap: 13px; margin-top: 14px; padding: 18px; border-radius: 20px; background: var(--dt2-raised); box-shadow: 0 0 0 0.5px var(--dt2-line), 0 2px 10px rgba(31, 53, 110, 0.045); }
+.dt2-vs-off-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--dt2-hover); color: var(--dt2-muted); }
+.dt2-vs-off > div { flex: 1; min-width: 0; }
+.dt2-vs-off strong { display: block; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.dt2-vs-off p { margin: 3px 0 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; }
+.dt2-vs-off .dt2-btn { flex: none; }
 .dt2-vs-loading { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 44px 16px; color: var(--dt2-muted); font-size: 13px; }
 .dt2-vs-spinner { width: 15px; height: 15px; border: 2px solid var(--dt2-press); border-top-color: var(--dt2-accent); border-radius: 50%; animation: dt2-vs-spin 0.8s linear infinite; }
 @keyframes dt2-vs-spin { to { transform: rotate(360deg); } }
@@ -221,6 +231,8 @@ body[data-ds-dark-theme] .dt2-vs-backdrop { background: rgba(2, 5, 10, 0.66); }
   .dt2-vs-grid { grid-template-columns: minmax(0, 1fr); }
   .dt2-vs-engine { flex-wrap: wrap; }
   .dt2-vs-refresh { margin-left: 35px; }
+  .dt2-vs-engine-actions { flex-direction: row; flex-wrap: wrap; margin-left: 35px; align-items: center; }
+  .dt2-vs-off { flex-wrap: wrap; }
   .dt2-vs-stages { gap: 2px; }
   .dt2-vs-cloud-step { padding: 12px; }
 }

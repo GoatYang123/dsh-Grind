@@ -38,7 +38,7 @@ export const VOICE_LIMITS = {
 
 export type LocalVoiceStatus = 'training' | 'ready' | 'failed'
 export type LocalVoiceMode = 'icl' | 'xvector'
-export type VoiceEngineState = 'checking' | 'ready' | 'missing' | 'error'
+export type VoiceEngineState = 'checking' | 'ready' | 'missing' | 'error' | 'disabled'
 export type TrainingStage = 'decode' | 'transcribe' | 'load' | 'embed' | 'preview' | 'finish'
 
 /** 训练阶段按顺序排。界面用它画进度条，宿主用它约束进度只往前走。 */

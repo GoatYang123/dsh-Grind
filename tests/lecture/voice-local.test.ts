@@ -1,7 +1,7 @@
 /** 本机音色在白板里的播放：走 local:<id>，连不上就换系统声音，下一句再试。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { localVoice } from '../../src/client/lecture/cloud-voice.js'
+import { bailianVoice, localVoice } from '../../src/client/lecture/cloud-voice.js'
 import { chosenVoice } from '../../src/client/lecture/voice.js'
 import type { Voice } from '../../src/client/lecture/voice.js'
 
@@ -93,5 +93,38 @@ describe('白板里的本地音色', () => {
     expect(second.events).toEqual(['start'])
     expect(said).toEqual(['一'])
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('原本的云端音色：选 bailian:sweetheart 时按旧网关路径合成；网关没连上就暂时换系统声音', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(String(url)).toBe('/diagnostic-tutor/voice/speak')
+      expect(JSON.parse(String(init?.body))).toEqual({ text: '你好', voice: 'bailian:sweetheart' })
+      return { ok: true, blob: async () => ({}) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('SpeechSynthesisUtterance', class { lang = ''; rate = 1; constructor(readonly text: string) {} })
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ name: 'Tingting', lang: 'zh-CN', localService: true, default: true }], addEventListener: () => undefined, cancel: vi.fn(), speak: vi.fn() })
+    const chosen = await chosenVoice('zh', 'bailian:sweetheart', () => undefined)
+    const first = options()
+    chosen!.speak('你好', first.value)
+    await settle()
+    expect(made).toHaveLength(1)
+    expect(first.events).toEqual(['start'])
+    made[0]!.onended!()
+    expect(first.events).toEqual(['start', 'end'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const downFetch = vi.fn(async () => ({ ok: false, json: async () => ({ error: { code: 'bailian' } }) }))
+    vi.stubGlobal('fetch', downFetch)
+    const said: string[] = []
+    const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => undefined } }
+    const trouble = vi.fn()
+    const voice = bailianVoice(backup, trouble)
+    const fallback = options()
+    voice.speak('云端这一句', fallback.value)
+    await settle()
+    expect(said).toEqual(['云端这一句'])
+    expect(fallback.events).toEqual(['end'])
+    expect(trouble.mock.calls).toEqual([['bailian']])
   })
 })

@@ -5,6 +5,8 @@
 - **本地克隆**：导入一段 3–15 秒的 MP3（也收 WAV、M4A、FLAC、OGG），在本机用 Qwen3-TTS-12Hz-1.7B-Base 和 CUDA 版 PyTorch 提炼音色、生成试听，然后在白板上用 `local:<id>` 朗读。音频、文本和试听都只在这台电脑上。
 - **阿里云复刻**：一个只放官方入口的页面，提供**登录阿里云**、进入百炼「音色复刻」、**去充值 / 查看余额与账单**的链接，全部在新标签页打开阿里云官网。
 
+「谁来讲」里还保留着原有的 **云端音色（按量付费）→ 甜心少女 · 百炼声音复刻**：由本机 `127.0.0.1:59765` 网关转发到阿里云百炼，按实际用量从阿里云账户扣费，不占本机显卡。它和本地克隆（`local:<id>`）是两条独立路线；旧版保存的 `local:sweetheart` 选择在新版里对应本地克隆的「甜心少女」，如果要继续用原云端音色，请在「谁来讲」里重新选一次「甜心少女 · 百炼声音复刻」。
+
 > 这里的「本地训练」指在本机建立一份音色档案：清洗并转成 24 kHz 单声道参考 WAV、识别或使用手填的参考文本、提取音色嵌入、生成 Qwen3-TTS 的克隆提示（prompt）并合成试听。**它不改动基础模型权重，不是梯度微调（SFT）。** 官方仓库另有单说话人 SFT 脚本；本功能没有接入那条流程。
 
 > 本地克隆与阿里云云端复刻是两套独立服务：本地用开源 Qwen3-TTS Base；阿里云百炼「音色复刻」当前官方支持模型列表**不包含**开源 Qwen3-TTS，云端音色也不会自动出现在本地列表里。
@@ -66,6 +68,15 @@
 
 准备好环境后，在声音工坊顶部点 **重新检测**。界面会把缺少的部分写在橙色提示里（`python-not-found`、`model-not-found`、`cuda-unavailable`、`qwen-tts-missing`、`model-incomplete` 等）。工作进程使用 `HF_HUB_OFFLINE=1` / `TRANSFORMERS_OFFLINE=1`，不会自己去下载模型。
 
+### 关闭 / 开启本地克隆
+
+本地克隆在声音工坊顶部有总开关：
+
+- 点 **关闭本地克隆**：立刻结束 Python 工作进程并释放显存，把 `{"localEnabled": false}` 写进 `<数据目录>/voice-studio.json`；之后打开白板、刷新界面或重启 DSH 都不会自动探测或启动 Qwen3-TTS。已训练的音色文件仍留在 `voices/` 里，不会删除。
+- 关闭期间，「谁来讲」的本地克隆分组显示「本地克隆已关闭」，不会列出本地音色；原来的云端音色、DeepSeek 语音和电脑自带语音照常可用。
+- 再点 **开启本地克隆**：重新探测环境并恢复本地音色。
+- 本地训练进行中不能关闭；等它完成或失败后再关。
+
 ## 本地训练做了什么
 
 | 阶段 | 发生的事情 |
@@ -117,6 +128,13 @@
 
 插件**不实现**阿里云登录表单、支付表单，也不保存阿里云账号、密码、余额或 API Key。按钮只是用 `target="_blank" rel="noopener noreferrer"` 打开上表里的官网页面；登录和充值都在新标签页里由阿里云完成。界面上的提示也写明：百炼托管版的「音色复刻」和本地开源 Qwen3-TTS 是两套服务，目前官方支持模型列表不包含开源 Qwen3-TTS，云端音色不会同步进本地音色库。
 
+## 原有的云端音色（甜心少女 · 百炼声音复刻）
+
+- 入口在「谁来讲 → 云端音色（按量付费）」，选择值是 `bailian:sweetheart`；宿主端 `/diagnostic-tutor/voice/speak` 把文本 POST 给本机网关 `http://127.0.0.1:59765/speak`，由它转发百炼并缓存已合成的句子。
+- 网关地址可用环境变量 `SWEETHEART_VOICE_URL` 改；默认网关实现就是已有的 `C:\Users\YangGoat\.dsh\local-voices\sweetheart\server.py`（`config.json` 里 `backend: "bailian"`），API Key 和百炼音色编号都在它的 `secrets/` 和 `bailian-voice.json` 里，新版插件不读取也不复制这些凭据。
+- 启动 / 检查网关：`powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\YangGoat\.dsh\local-voices\sweetheart\scripts\start_voice.ps1"`，状态在 `http://127.0.0.1:59765/health`（`provider: "bailian"`）。界面请求 `/diagnostic-tutor/voice/gateway` 探测它是否在线；离线时那一句改用电脑自带声音并提示，之后会自动重试。
+- 计费：按阿里云百炼 `qwen-audio-3.1-tts-flash` 的实际 token 用量从阿里云账户扣费；网关缓存过的句子重听不重复计费。文字会经本机网关发给阿里云百炼，不发给 DeepSeek。
+
 ## 接口（给维护者）
 
 所有接口都挂在 DSH 的 WebServer 上，要求 DSH 登录（`auth: 'required'`），返回 JSON 除音频外都包成 `{ ok, ... }` 或 `{ ok: false, error: { code, message } }`。
@@ -130,7 +148,9 @@
 | `POST /diagnostic-tutor/voice-studio/voices/:id/sample` | JSON `{ text? }`。不填 `text` 且已有 `preview.wav` 时直接返回；否则调用工作进程合成并按句缓存。返回 `audio/wav`。 |
 | `GET /diagnostic-tutor/voice-studio/voices/:id/preview` | 返回已生成的试听 `audio/wav`，没有就 `404`。 |
 | `DELETE /diagnostic-tutor/voice-studio/voices/:id` | 删除音色文件夹；正在提炼的音色不准删（`409 busy`）。 |
-| `GET /diagnostic-tutor/voice/speak` 的 `POST /speak` | 既有接口。`voice` 现在除了 `stella`/`tide`，也接受 `local:<id>`；本地错误代号是 `local-missing` / `local-busy` / `local-failed`，浏览器端据此换回系统语音。 |
+| `POST /diagnostic-tutor/voice-studio/local` | JSON `{ enabled: boolean }`。开/关本地克隆；关闭时结束工作进程、释放显存并写入 `voice-studio.json`。 |
+| `GET /diagnostic-tutor/voice/gateway` | 探测本机 59765 百炼网关是否在线，返回 `{ ok, online, provider?, model? }`。 |
+| `POST /diagnostic-tutor/voice/speak` | 既有接口。`voice` 接受 `stella`/`tide`（DeepSeek）、`bailian:sweetheart`（原有百炼网关）和 `local:<id>`（本地克隆）；本地错误代号是 `local-missing` / `local-busy` / `local-failed`，云端网关错误代号是 `bailian`，浏览器端据此换回系统语音。 |
 
 音色编号只允许 `^[a-z0-9][a-z0-9-]{2,39}$`；所有文件路径都由编号拼出，不接受客户端传路径。浏览器端的 `local:<id>` 会存进 `dsh-diagnostic-tutor:board` 的 `voice` 偏好；选中的本地音色被删掉或暂时不可用时自动退回自动挑选并提示原因。
 

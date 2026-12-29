@@ -11,7 +11,7 @@ import { VoiceStudio } from '../../src/host/lecture/voice-studio.js'
 import { createStudioHandler } from '../../src/host/lecture/voice-studio-http.js'
 import type { VoiceWorkerLike } from '../../src/host/lecture/voice-studio.js'
 import { createVoiceHandler, Speech, VOICE_PREFIX } from '../../src/host/lecture/speech.js'
-import { resolveRuntime } from '../../src/host/lecture/voice-runtime.js'
+import { readLocalEnabled, resolveRuntime, writeLocalEnabled } from '../../src/host/lecture/voice-runtime.js'
 import { StudioError } from '../../src/host/lecture/voice-import.js'
 import { VoiceWorkerError } from '../../src/host/lecture/voice-engine.js'
 import type { EngineInfo, WorkerProgress } from '../../src/host/lecture/voice-engine.js'
@@ -276,6 +276,37 @@ describe('本机音色库与提炼', () => {
     expect(found.status).toBe('failed')
     expect(found.error?.code).toBe('interrupted')
   })
+
+  it('本地克隆开关：训练中不能关；关闭后不探测、不训练、不朗读，重启仍保持关闭，重新开启后恢复', async () => {
+    const { studio, worker, dataDir } = await setup()
+    const voice = await studio.importVoice(importMp3())
+    await expect(studio.setLocalEnabled(false)).rejects.toMatchObject({ code: 'busy' })
+    worker.succeed()
+    await ready(studio, voice.id)
+    const off = await studio.setLocalEnabled(false)
+    expect(off.engine.state).toBe('disabled')
+    expect(studio.localEnabled).toBe(false)
+    expect(JSON.parse(await readFile(join(dataDir, 'voice-studio.json'), 'utf8'))).toMatchObject({ localEnabled: false })
+    await expect(studio.speak(voice.id, '你好')).rejects.toMatchObject({ code: 'local-missing' })
+    await expect(studio.sample(voice.id)).rejects.toMatchObject({ code: 'local-disabled' })
+    await expect(studio.retrainVoice(voice.id)).rejects.toMatchObject({ code: 'local-disabled' })
+    await expect(studio.importVoice(importMp3({ name: '关闭后的新声音' }))).rejects.toMatchObject({ code: 'local-disabled' })
+    const probes = worker.probeCalls
+    expect((await studio.refresh()).engine.state).toBe('disabled')
+    expect(worker.probeCalls).toBe(probes)
+    expect(studio.localIds()).toEqual([])
+    // 模拟重启：设置从 voice-studio.json 读回来，不探测、不启动工作进程。
+    const idle = new FakeWorker()
+    const reopened = new VoiceStudio({ runtime: { dataDir, env: {} }, worker: idle })
+    expect(reopened.localEnabled).toBe(false)
+    expect((await reopened.state(false)).engine.state).toBe('disabled')
+    expect(idle.probeCalls).toBe(0)
+    const on = await reopened.setLocalEnabled(true)
+    expect(on.engine.state).toBe('ready')
+    expect(reopened.localEnabled).toBe(true)
+    expect(idle.probeCalls).toBeGreaterThan(0)
+    expect((await reopened.importVoice(importMp3({ name: '重新开启后的声音' }))).status).toBe('training')
+  })
 })
 
 describe('已有的 sweetheart 本地实现', () => {
@@ -335,6 +366,19 @@ describe('引擎路径发现', () => {
     expect(runtime.whisperDir).toBe(whisper)
     expect(runtime.voicesDir).toBe(join(dataDir, 'voices'))
     expect(runtime.workerScript.endsWith(join('voice_runtime', 'qwen_tts_worker.py'))).toBe(true)
+  })
+
+  it('本地克隆开关能读带 BOM 的 voice-studio.json，写回时不再带 BOM', () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'voice-settings-'))
+    dirs.push(dataDir)
+    const file = join(dataDir, 'voice-studio.json')
+    writeFileSync(file, '\uFEFF{"localEnabled":false,"python":"D:/env/python.exe"}', 'utf8')
+    expect(readLocalEnabled(dataDir)).toBe(false)
+    writeLocalEnabled(dataDir, true)
+    const saved = readFileSync(file, 'utf8')
+    expect(saved.charCodeAt(0)).not.toBe(0xfeff)
+    expect(JSON.parse(saved)).toEqual({ localEnabled: true, python: 'D:/env/python.exe' })
+    expect(readLocalEnabled(dataDir)).toBe(true)
   })
 })
 
@@ -413,6 +457,11 @@ describe('HTTP 接口', () => {
     const invalid = await call(handler, 'POST', '/import', { filename: 'x.mp3' })
     expect(invalid.status).toBe(400)
     expect(json(invalid).error.code).toBe('invalid-input')
+    const off = await call(handler, 'POST', '/local', { enabled: false })
+    expect(off.status).toBe(200)
+    expect(json(off).engine.state).toBe('disabled')
+    expect((await call(handler, 'POST', '/local', { enabled: 'no' })).status).toBe(400)
+    expect((await call(handler, 'GET', '/local')).status).toBe(404)
   })
 })
 

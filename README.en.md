@@ -98,6 +98,8 @@ You can write your own request instead, and switch partway through. The change a
 
 Open **Voice Studio** from the whiteboard sound settings, import 3–15 seconds of clear speech (MP3, WAV, M4A, FLAC or OGG), and train a private voice on this computer with Qwen3-TTS-12Hz-1.7B-Base (about 4.3 GB) and CUDA PyTorch. Audio, reference text and results stay on this computer. “Training” here builds a local voice profile — audio cleanup, reference transcription, speaker embedding and a clone prompt — without changing the base model weights. It needs an NVIDIA GPU and a prepared local environment, and reuses an existing `sweetheart` setup when present.
 
+The existing **Cloud voices (pay as you go) → Sweetheart · Bailian voice clone** entry stays under “Voice” as well; it uses the local `127.0.0.1:59765` gateway to Alibaba Cloud Bailian and is billed by usage to your Alibaba Cloud account. It is independent of local cloning, which can be turned off in Voice Studio: turning it off stops the Python/Qwen3-TTS worker, frees GPU memory and stays off across DSH restarts.
+
 The second tab links to Alibaba Cloud Bailian voice cloning: sign-in, creating a cloud-cloned voice and topping up all happen on Alibaba Cloud in a new tab. The plugin never handles your password, payment details or API key. Local open-source Qwen3-TTS and Bailian cloud cloning are separate services; Bailian's current official supported-model list does not include open-source Qwen3-TTS, and cloud voices do not appear in the local list automatically.
 
 Setup, storage layout, endpoints and limitations are in [docs/voice-studio.md](docs/voice-studio.md) (Chinese).
@@ -161,6 +163,7 @@ You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
 - Voice Studio's local voices are free to use, but need your own NVIDIA GPU, CUDA PyTorch and the ~4.3 GB Qwen3-TTS model. Alibaba Cloud voice cloning is a separate paid cloud service; the plugin only opens the official pages, and you decide there whether to sign up and top up.
+- The existing Sweetheart Bailian voice is still billed by usage to your Alibaba Cloud account through the local 59765 gateway; turning off local cloning does not affect it.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
 - DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). Each currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.

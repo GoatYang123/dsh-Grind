@@ -18,6 +18,8 @@ import { CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { LOCAL_VOICE_CHOICE, localVoiceId } from '../../model/lecture/voice-studio.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
+import { BAILIAN_VOICE_CHOICE, BailianGateway } from './bailian-gateway.js'
+import type { BailianGatewayHealth } from './bailian-gateway.js'
 import { StudioError } from './voice-import.js'
 import type { VoiceStudio } from './voice-studio.js'
 
@@ -29,10 +31,10 @@ const KEEP_BYTES = 300 * 1024 * 1024
 const AGAIN_MS = 500
 const LOG = 'trouble.log'
 const LOG_LINES = 200
-const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.union([z.enum(CLOUD_VOICES), z.string().regex(LOCAL_VOICE_CHOICE)]) })
+const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.union([z.enum(CLOUD_VOICES), z.literal(BAILIAN_VOICE_CHOICE), z.string().regex(LOCAL_VOICE_CHOICE)]) })
 
 /** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
-export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed'
+export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed' | 'bailian'
 const PROBLEMS: Record<number, SpeechProblem> = { 401: 'no-account', 402: 'no-balance', 429: 'busy', 503: 'busy', 504: 'busy' }
 export class SpeechError extends Error {
   constructor(readonly code: SpeechProblem) { super(code) }
@@ -153,12 +155,21 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 
 /** 本机音色用 `studio.speak` 合成；不传就只支持 DeepSeek 的两种云端口音。 */
 export type LocalSpeak = (id: string, text: string) => Promise<Buffer>
+/** 旧版就有的本机百炼网关（默认 127.0.0.1:59765），供测试替换。 */
+export interface BailianLike {
+  health(): Promise<BailianGatewayHealth>
+  speak(text: string): Promise<Buffer>
+}
 
-export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined): ReturnType<typeof guarded> {
+export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)) }
   return guarded(async (req, res) => {
     const route = `${req.method ?? 'GET'} ${new URL(req.url ?? '/', 'http://127.0.0.1').pathname.replace(VOICE_PREFIX, '')}`
     if (route === 'GET /state') return json(res, 200, { ok: true, ready: await speech.keys.ready().catch(() => false) })
+    if (route === 'GET /gateway') {
+      const health: BailianGatewayHealth = gateway ? await gateway.health().catch(() => ({ online: false })) : { online: false }
+      return json(res, 200, { ok: true, online: health.online, ...(health.provider ? { provider: health.provider } : {}), ...(health.model ? { model: health.model } : {}) })
+    }
     if (route !== 'POST /speak') return json(res, 404, { ok: false, error: { code: 'not-found' } })
     const parsed = Speak.safeParse(await readJson(req))
     if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
@@ -179,6 +190,21 @@ export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefine
       }
       return
     }
+    if (parsed.data.voice === BAILIAN_VOICE_CHOICE) {
+      if (!gateway) return json(res, 502, { ok: false, error: { code: 'bailian' } })
+      try {
+        const wav = await gateway.speak(parsed.data.text)
+        res.statusCode = 200
+        res.setHeader('content-type', 'audio/wav')
+        res.setHeader('content-length', String(wav.length))
+        res.setHeader('cache-control', 'no-store')
+        res.setHeader('x-voice-id', BAILIAN_VOICE_CHOICE)
+        res.end(wav)
+      } catch {
+        json(res, 502, { ok: false, error: { code: 'bailian' } })
+      }
+      return
+    }
     try {
       const wav = await speech.speak(parsed.data.text, parsed.data.voice)
       res.statusCode = 200
@@ -196,5 +222,5 @@ export const registerVoiceHttp = (ctx: Context, server: WebServerLike, studio?: 
     kind: 'prefix',
     path: VOICE_PREFIX,
     auth: 'required',
-    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined),
+    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined, new BailianGateway()),
   })

@@ -27,8 +27,11 @@ export declare class VoiceStudio {
     readonly library: VoiceLibrary;
     constructor(deps?: StudioDeps);
     get runtime(): RuntimePaths;
+    get localEnabled(): boolean;
     state(refresh?: boolean): Promise<StudioState>;
     refresh(): Promise<StudioState>;
+    /** 本地克隆总开关：关闭时立刻释放工作进程和显存，并把选择写进 voice-studio.json，重开 DSH 也不会自动启动。 */
+    setLocalEnabled(enabled: boolean): Promise<StudioState>;
     importVoice(body: unknown): Promise<LocalVoiceView>;
     retrainVoice(id: string): Promise<LocalVoiceView>;
     removeVoice(id: string): void;

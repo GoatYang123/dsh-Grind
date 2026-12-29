@@ -1,18 +1,80 @@
 /** 声音工坊里重复出现的小块：引擎状态条、训练进度、音色卡片、阿里云外链。 */
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
+import { useRef } from 'react'
 
 import { TRAINING_STAGES } from '../../../model/lecture/voice-studio.js'
 import type { LocalVoiceView, StudioState } from '../../../model/lecture/voice-studio.js'
 import { Icon } from '../../ui/icons.js'
 import { useText } from '../text.js'
 
-const RAW_ENGINE_CODES = new Set(['python-not-found', 'model-not-found', 'model-incomplete', 'qwen-tts-missing', 'cuda-unavailable', 'network'])
+const RAW_ENGINE_CODES = new Set(['python-not-found', 'model-not-found', 'model-incomplete', 'qwen-tts-missing', 'cuda-unavailable', 'network', 'local-disabled'])
 
 const formatSeconds = (seconds: number): string => (seconds >= 10 ? String(Math.round(seconds)) : seconds.toFixed(1))
 
 const percentOf = (similarity: number | undefined): string | undefined => {
   if (similarity === undefined || !Number.isFinite(similarity)) return undefined
   return String(Math.round(similarity * 1000) / 10)
+}
+
+export type VoiceStudioTab = 'local' | 'cloud'
+
+/** 模态页头：品牌标题、关闭按钮和两个标签页。 */
+export function StudioHeader({ tab, onTab, readyCount, onClose }: {
+  readonly tab: VoiceStudioTab
+  readonly onTab: (tab: VoiceStudioTab) => void
+  readonly readyCount: number
+  readonly onClose: () => void
+}): ReactNode {
+  const s = useText().voiceStudio
+  const localRef = useRef<HTMLButtonElement | null>(null)
+  const cloudRef = useRef<HTMLButtonElement | null>(null)
+  const onKey = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const next: VoiceStudioTab = tab === 'local' ? 'cloud' : 'local'
+    onTab(next)
+    ;(next === 'local' ? localRef : cloudRef).current?.focus()
+  }
+  const tabClass = (value: VoiceStudioTab): string => `dt2-vs-tab${tab === value ? ' dt2-vs-tab-on' : ''}`
+  return (
+    <header className="dt2-vs-head">
+      <div className="dt2-vs-brand">
+        <span className="dt2-vs-brand-icon" aria-hidden="true"><Icon name="spark" size={22} /></span>
+        <div className="dt2-vs-brand-text">
+          <h2 id="dt2-vs-title">{s.title}</h2>
+          <p>{s.subtitle}</p>
+        </div>
+      </div>
+      <button type="button" className="dt2-vs-close" aria-label={s.close} title={s.close} onClick={onClose}><Icon name="close" size={18} /></button>
+      <div className="dt2-vs-tabs" role="tablist" aria-label={s.title}>
+        <button ref={localRef} type="button" id="dt2-vs-tab-local" role="tab" aria-selected={tab === 'local'} aria-controls="dt2-vs-panel" tabIndex={tab === 'local' ? 0 : -1} className={tabClass('local')} data-dt2-vs-tab="local" onClick={() => onTab('local')} onKeyDown={onKey}>
+          <Icon name="mic" size={16} />{s.tabs.local}
+          {readyCount > 0 ? <span className="dt2-vs-tab-count">{readyCount}</span> : null}
+        </button>
+        <button ref={cloudRef} type="button" id="dt2-vs-tab-cloud" role="tab" aria-selected={tab === 'cloud'} aria-controls="dt2-vs-panel" tabIndex={tab === 'cloud' ? 0 : -1} className={tabClass('cloud')} data-dt2-vs-tab="cloud" onClick={() => onTab('cloud')} onKeyDown={onKey}>
+          <Icon name="globe" size={16} />{s.tabs.cloud}
+        </button>
+      </div>
+    </header>
+  )
+}
+
+/** 本地克隆关闭时的说明和开启按钮。 */
+export function LocalOffCard({ enabling, onEnable }: { readonly enabling: boolean; readonly onEnable: () => void }): ReactNode {
+  const s = useText().voiceStudio
+  return (
+    <div className="dt2-vs-off" data-dt2-vs-off="">
+      <span className="dt2-vs-off-icon" aria-hidden="true"><Icon name="mute" size={22} /></span>
+      <div>
+        <strong>{s.engine.disabled}</strong>
+        <p>{s.engine.disabledHint}</p>
+      </div>
+      <button type="button" className="dt2-btn dt2-btn-accent" onClick={onEnable} disabled={enabling}>
+        <Icon name={enabling ? 'refresh' : 'play'} size={15} />
+        {enabling ? s.engine.enabling : s.engine.enable}
+      </button>
+    </div>
+  )
 }
 
 /** 阿里云官网页面的入口；新标签页打开，带上 noopener/noreferrer。 */
@@ -26,11 +88,16 @@ export function ExternalLink({ href, children, tone = 'quiet', label }: { readon
   )
 }
 
-export function EngineStrip({ state, errorCode, refreshing, onRefresh }: {
+export function EngineStrip({ state, errorCode, refreshing, onRefresh, onEnable, enabling = false, onDisable, disabling = false, canDisable = true }: {
   readonly state: StudioState | null
   readonly errorCode: string | null
   readonly refreshing: boolean
   readonly onRefresh: () => void
+  readonly onEnable?: (() => void) | undefined
+  readonly enabling?: boolean | undefined
+  readonly onDisable?: (() => void) | undefined
+  readonly disabling?: boolean | undefined
+  readonly canDisable?: boolean | undefined
 }): ReactNode {
   const s = useText().voiceStudio
   const error = state?.engine.error
@@ -38,10 +105,10 @@ export function EngineStrip({ state, errorCode, refreshing, onRefresh }: {
   const status = !state ? (errorCode ? 'error' : 'loading') : engine?.state ?? 'checking'
   const title = status === 'loading' || status === 'checking'
     ? (errorCode ? s.engine.error : s.engine.checking)
-    : status === 'ready' ? s.engine.ready : status === 'error' ? s.engine.error : s.engine.missing
+    : status === 'ready' ? s.engine.ready : status === 'disabled' ? s.engine.disabled : status === 'error' ? s.engine.error : s.engine.missing
   const hint = status === 'ready'
     ? undefined
-    : status === 'error' ? s.engine.errorHint : status === 'missing' ? s.engine.missingHint : undefined
+    : status === 'disabled' ? s.engine.disabledHint : status === 'error' ? s.engine.errorHint : status === 'missing' ? s.engine.missingHint : undefined
   const size = engine?.modelSizeGb !== undefined ? engine.modelSizeGb.toFixed(1) : '4.3'
   const detail = engine?.state === 'ready'
     ? [s.engine.modelLine(size), engine.device, engine.qwenTtsVersion ? `qwen-tts ${engine.qwenTtsVersion}` : ''].filter(Boolean).join(' · ')
@@ -53,7 +120,7 @@ export function EngineStrip({ state, errorCode, refreshing, onRefresh }: {
   const rawError = error && !RAW_ENGINE_CODES.has(error) ? error : undefined
   return (
     <div className="dt2-vs-engine" data-state={status} role="status">
-      <span className="dt2-vs-engine-dot" aria-hidden="true">{status === 'ready' ? <Icon name="check" size={13} /> : status === 'error' || status === 'missing' ? <Icon name="alert" size={13} /> : null}</span>
+      <span className="dt2-vs-engine-dot" aria-hidden="true">{status === 'ready' ? <Icon name="check" size={13} /> : status === 'disabled' ? <Icon name="mute" size={13} /> : status === 'error' || status === 'missing' ? <Icon name="alert" size={13} /> : null}</span>
       <div className="dt2-vs-engine-main">
         <strong>{title}</strong>
         {detail ? <span className="dt2-vs-engine-detail">{detail}</span> : null}
@@ -62,10 +129,25 @@ export function EngineStrip({ state, errorCode, refreshing, onRefresh }: {
         {rawError ? <p className="dt2-vs-engine-raw">{rawError}</p> : null}
         {state ? <span className="dt2-vs-engine-path" title={state.dataDir}>{s.engine.dataDir}：{state.dataDir}</span> : null}
       </div>
-      <button type="button" className="dt2-btn dt2-btn-quiet dt2-vs-refresh" onClick={onRefresh} disabled={refreshing}>
-        <Icon name="refresh" size={15} />
-        {refreshing ? s.engine.refreshing : s.engine.refresh}
-      </button>
+      {status === 'disabled' ? (
+        <button type="button" className="dt2-btn dt2-btn-accent dt2-vs-refresh" onClick={onEnable} disabled={enabling || !onEnable}>
+          <Icon name={enabling ? 'refresh' : 'play'} size={15} />
+          {enabling ? s.engine.enabling : s.engine.enable}
+        </button>
+      ) : (
+        <div className="dt2-vs-engine-actions">
+          {status === 'ready' && onDisable ? (
+            <button type="button" className="dt2-btn dt2-btn-quiet dt2-vs-refresh" onClick={onDisable} disabled={disabling || refreshing || !canDisable}>
+              <Icon name="mute" size={15} />
+              {disabling ? s.engine.disabling : s.engine.disable}
+            </button>
+          ) : null}
+          <button type="button" className="dt2-btn dt2-btn-quiet dt2-vs-refresh" onClick={onRefresh} disabled={refreshing || disabling}>
+            <Icon name="refresh" size={15} />
+            {refreshing ? s.engine.refreshing : s.engine.refresh}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

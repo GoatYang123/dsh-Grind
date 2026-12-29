@@ -8,4 +8,7 @@ export declare function actionMs(action: Action | undefined, spokenMs: number): 
 /** DeepSeek 语音合成的音色：海星是女声，暗潮是男声。 */
 export declare const CLOUD_VOICES: readonly ["stella", "tide"];
 export type CloudVoice = (typeof CLOUD_VOICES)[number];
+/** 由本机网关转发到阿里云百炼的云端复刻音色，按量付费；选择写成 `bailian:<id>`。 */
+export declare const BAILIAN_VOICES: readonly ["sweetheart"];
+export type BailianVoice = (typeof BAILIAN_VOICES)[number];
 //# sourceMappingURL=timing.d.ts.map

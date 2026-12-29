@@ -44,6 +44,7 @@ export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): React
         })}
       </ol>
       <div className="dt2-vs-cloud-notes">
+        <p><Icon name="sound" size={14} /><span>{s.cloud.gatewayNote}</span></p>
         <p><Icon name="check" size={14} /><span>{s.cloud.safe}</span></p>
         <p><Icon name="check" size={14} /><span>{s.cloud.billing}</span></p>
         <p className="dt2-vs-cloud-local"><Icon name="sound" size={14} /><span>{s.cloud.localNote}</span><button type="button" className="dt2-btn-link" onClick={onLocal}>{s.tabs.local}</button></p>

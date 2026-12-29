@@ -17,13 +17,22 @@ const RESTS_MS = [15_000, 60_000]
 const LOCAL_WAIT_MS = 60_000
 const LOCAL_WAIT_AGAIN_MS = 25_000
 const LOCAL_RESTS_MS = [20_000, 120_000]
+/** 百炼云端音色经本机网关转发，首次句子要等网关请求百炼再下载音频。 */
+const BAILIAN_WAIT_MS = 90_000
+const BAILIAN_WAIT_AGAIN_MS = 45_000
+const BAILIAN_RESTS_MS = [15_000, 60_000]
 const KEEP = 24
-export type CloudProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed' | 'local-missing' | 'local-busy' | 'local-failed'
+export type CloudProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed' | 'local-missing' | 'local-busy' | 'local-failed' | 'bailian'
 /** 这几种过一会儿可能就好了，说一声就够。 */
-export const PASSING = ['busy', 'offline', 'failed', 'local-busy', 'local-failed'] as const satisfies readonly CloudProblem[]
+export const PASSING = ['busy', 'offline', 'failed', 'local-busy', 'local-failed', 'bailian'] as const satisfies readonly CloudProblem[]
 
 export async function cloudReady(): Promise<boolean> {
   try { return ((await (await fetch(`${BASE}/state`)).json()) as { ready?: boolean }).ready === true } catch { return false }
+}
+
+/** 本机百炼网关（旧实现的「甜心少女 · 百炼声音复刻」）是否在线。 */
+export async function bailianReady(): Promise<boolean> {
+  try { return ((await (await fetch(`${BASE}/gateway`)).json()) as { online?: boolean }).online === true } catch { return false }
 }
 
 async function clip(text: string, voice: string): Promise<string> {
@@ -118,6 +127,16 @@ export function localVoice(id: string, backup: Voice | undefined, onTrouble: (pr
     voice: `local:${id}`, backup, onTrouble,
     waitMs: LOCAL_WAIT_MS, againMs: LOCAL_WAIT_AGAIN_MS, rests: LOCAL_RESTS_MS,
     permanent: ['local-missing'], timeoutProblem: 'local-busy', failureProblem: 'local-failed', mapProblem: localProblem,
+  })
+}
+
+/** 原本的「甜心少女 · 百炼声音复刻」：走本机 59765 网关转发到阿里云百炼，按量计费。 */
+export function bailianVoice(backup: Voice | undefined, onTrouble: (problem: CloudProblem) => void): Voice {
+  return remoteVoice({
+    voice: 'bailian:sweetheart', backup, onTrouble,
+    waitMs: BAILIAN_WAIT_MS, againMs: BAILIAN_WAIT_AGAIN_MS, rests: BAILIAN_RESTS_MS,
+    permanent: [], timeoutProblem: 'bailian', failureProblem: 'bailian',
+    mapProblem: (raw) => (raw === 'bailian' ? 'bailian' : 'bailian'),
   })
 }
 

@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { StudioState } from '../../../model/lecture/voice-studio.js'
 import { localVoiceChoice, localVoiceId } from '../../../model/lecture/voice-studio.js'
 import type { Locale } from '../../../model/lecture/types.js'
-import { CLOUD_VOICES } from '../../../model/lecture/timing.js'
+import { BAILIAN_VOICES, CLOUD_VOICES } from '../../../model/lecture/timing.js'
 import { Icon } from '../../ui/icons.js'
-import { cloudReady } from '../cloud-voice.js'
+import { bailianReady, cloudReady } from '../cloud-voice.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { loadStudio } from '../studio-api.js'
 import { useText } from '../text.js'
@@ -20,6 +20,7 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
   const { voice } = useBoardPrefs()
   const [own, setOwn] = useState<readonly { readonly name: string; readonly good: boolean }[]>([])
   const [ready, setReady] = useState<boolean | null>(null)
+  const [bailianOnline, setBailianOnline] = useState<boolean | null>(null)
   const [trying, setTrying] = useState(false)
   const [trouble, setTrouble] = useState<string | null>(null)
   const [studio, setStudio] = useState<StudioState | null>(null)
@@ -31,20 +32,23 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
     void listVoices(locale).then((list) => { if (live) setOwn(list) })
     if (!ownOnly) {
       void cloudReady().then((is) => { if (live) setReady(is) })
+      void bailianReady().then((is) => { if (live) setBailianOnline(is) })
       void loadStudio(false).then((next) => { if (live) setStudio(next) }, () => undefined)
     }
     return () => { live = false; stop.current() }
   }, [locale, ownOnly, reload])
-  const localVoices = ownOnly ? [] : (studio?.voices ?? []).filter((one) => one.status === 'ready')
+  const localDisabled = studio?.engine?.state === 'disabled'
+  const localVoices = ownOnly || localDisabled ? [] : (studio?.voices ?? []).filter((one) => one.status === 'ready')
   const chosenLocal = localVoiceId(voice)
   const localMissing = !ownOnly && studio !== null && chosenLocal !== undefined && !localVoices.some((one) => one.id === chosenLocal)
   useEffect(() => {
     if (!localMissing) return
     // 正在用的本地音色被删掉或暂时不可用了：退回自动挑选，别让下拉框停在一个不存在的选项上。
     setBoardPrefs({ voice: '' })
-    setTrouble(copy.voiceStudio.localMissing)
-  }, [localMissing, copy.voiceStudio.localMissing])
+    setTrouble(localDisabled ? copy.localDisabled : copy.voiceStudio.localMissing)
+  }, [localMissing, localDisabled, copy.localDisabled, copy.voiceStudio.localMissing])
   const cloud = voice.startsWith('deepseek:')
+  const bailian = voice.startsWith('bailian:')
   const local = chosenLocal !== undefined && localVoices.some((one) => one.id === chosenLocal)
   const quiet = (): void => { stop.current(); stop.current = () => {}; setTrying(false) }
   const hear = async (): Promise<void> => {
@@ -68,8 +72,13 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
             {!ownOnly && (
               <optgroup label={copy.voiceStudio.localGroup}>
                 {localVoices.length === 0
-                  ? <option value="" disabled>{copy.voiceStudio.localEmpty}</option>
+                  ? <option value="" disabled>{localDisabled ? copy.voiceStudio.engine.disabledOption : copy.voiceStudio.localEmpty}</option>
                   : localVoices.map((one) => <option key={one.id} value={localVoiceChoice(one.id)}>{one.name}</option>)}
+              </optgroup>
+            )}
+            {!ownOnly && (
+              <optgroup label={copy.bailianVoices}>
+                {BAILIAN_VOICES.map((id) => <option key={id} value={`bailian:${id}`}>{copy.bailianNames[id]}</option>)}
               </optgroup>
             )}
             {!ownOnly && <optgroup label={ready === false ? copy.cloudLocked : copy.cloudVoices}>
@@ -78,7 +87,7 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
           </select>
           <button type="button" className="dt2-btn dt2-btn-icon" data-dt2-wb-act="try-voice" aria-pressed={trying} aria-label={trying ? copy.stopTrying : copy.tryVoice} title={trying ? copy.stopTrying : copy.tryVoice} onClick={() => { void hear() }}><Icon name={trying ? 'pause' : 'play'} size={16} /></button>
         </div>
-        {trouble ? <small role="alert">{trouble}</small> : <small>{ready === false && cloud ? copy.cloudTrouble['no-account'] : cloud ? copy.cloudHint : local ? copy.localHint : copy.ownHint}</small>}
+        {trouble ? <small role="alert">{trouble}</small> : <small>{ready === false && cloud ? copy.cloudTrouble['no-account'] : cloud ? copy.cloudHint : bailian ? (bailianOnline === false ? copy.bailianOffline : copy.bailianHint) : local ? copy.localHint : copy.ownHint}</small>}
         {!ownOnly && (
           <div className="dt2-vs-entry">
             <button type="button" className="dt2-vs-open" data-dt2-wb-act="voice-studio" onClick={() => setStudioOpen(true)}>

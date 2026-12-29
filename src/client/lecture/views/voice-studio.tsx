@@ -2,7 +2,7 @@
  * 声音工坊：本地 Qwen3-TTS 音色的导入、训练、试听与切换；阿里云百炼音色复刻的官方入口。
  * 对话框通过 portal 挂到 body，白板快捷键和设置面板的「点击外面关闭」都不会误伤它。
  */
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -17,14 +17,15 @@ import {
   refreshStudio,
   retrainStudioVoice,
   sampleStudioVoice,
+  setLocalStudio,
   StudioApiError,
 } from '../studio-api.js'
 import { useText } from '../text.js'
 import { CloudPanel } from './voice-studio-cloud.js'
 import { ImportForm } from './voice-studio-form.js'
-import { EngineStrip, TrainingCard, VoiceCard } from './voice-studio-parts.js'
+import { EngineStrip, LocalOffCard, StudioHeader, TrainingCard, VoiceCard } from './voice-studio-parts.js'
+import type { VoiceStudioTab as Tab } from './voice-studio-parts.js'
 
-type Tab = 'local' | 'cloud'
 type Busy = string | null
 
 export function VoiceStudioPanel({ onClose, initialTab = 'local' }: { readonly onClose: () => void; readonly initialTab?: Tab }): ReactNode {
@@ -45,8 +46,6 @@ export function VoiceStudioPanel({ onClose, initialTab = 'local' }: { readonly o
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const audioUrlRef = useRef<string | null>(null)
   const watching = useRef<string | null>(null)
-  const localTabRef = useRef<HTMLButtonElement | null>(null)
-  const cloudTabRef = useRef<HTMLButtonElement | null>(null)
 
   const describeError = (error: unknown): string => {
     if (error && typeof error === 'object') {
@@ -266,66 +265,65 @@ export function VoiceStudioPanel({ onClose, initialTab = 'local' }: { readonly o
     }
   }
 
-  const moveTab = (next: Tab): void => {
-    setTab(next)
-    ;(next === 'local' ? localTabRef : cloudTabRef).current?.focus()
-  }
-
-  const onTabKey = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    moveTab(tab === 'local' ? 'cloud' : 'local')
+  const toggleLocal = async (enabled: boolean): Promise<void> => {
+    if (busy) return
+    setBusy(enabled ? 'local-on' : 'local-off')
+    setProblem(null)
+    setNotice(null)
+    try {
+      const next = await setLocalStudio(enabled)
+      if (alive.current) {
+        setState(next)
+        setLoadError(null)
+        if (!enabled) setNotice(s.engine.disabled)
+      }
+    } catch (error) {
+      if (alive.current) setProblem(describeError(error))
+    } finally {
+      if (alive.current) setBusy(null)
+    }
   }
 
   const engine = state?.engine
   const engineReady = engine?.state === 'ready'
+  const localDisabled = engine?.state === 'disabled'
   const job = state?.job ?? null
   const voices = (state?.voices ?? []).filter((voice) => voice.status !== 'training').sort((a, b) => Number(a.status === 'failed') - Number(b.status === 'failed'))
   const readyCount = (state?.voices ?? []).filter((voice) => voice.status === 'ready').length
   const refreshing = busy === 'refresh'
   const importing = busy === 'import'
   const disabled = busy !== null
-  const tabClass = (value: Tab): string => `dt2-vs-tab${tab === value ? ' dt2-vs-tab-on' : ''}`
 
   return (
     <div className="dt2-vs-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) close() }}>
       <div ref={dialogRef} className="dt2-vs" role="dialog" aria-modal="true" aria-labelledby="dt2-vs-title" tabIndex={-1} data-dt2-voice-studio="" onKeyDown={(event) => { event.stopPropagation() }}>
-        <header className="dt2-vs-head">
-          <div className="dt2-vs-brand">
-            <span className="dt2-vs-brand-icon" aria-hidden="true"><Icon name="spark" size={22} /></span>
-            <div className="dt2-vs-brand-text">
-              <h2 id="dt2-vs-title">{s.title}</h2>
-              <p>{s.subtitle}</p>
-            </div>
-          </div>
-          <button type="button" className="dt2-vs-close" aria-label={s.close} title={s.close} onClick={close}><Icon name="close" size={18} /></button>
-          <div className="dt2-vs-tabs" role="tablist" aria-label={s.title}>
-            <button ref={localTabRef} type="button" id="dt2-vs-tab-local" role="tab" aria-selected={tab === 'local'} aria-controls="dt2-vs-panel" tabIndex={tab === 'local' ? 0 : -1} className={tabClass('local')} data-dt2-vs-tab="local" onClick={() => setTab('local')} onKeyDown={onTabKey}>
-              <Icon name="mic" size={16} />{s.tabs.local}
-              {readyCount > 0 ? <span className="dt2-vs-tab-count">{readyCount}</span> : null}
-            </button>
-            <button ref={cloudTabRef} type="button" id="dt2-vs-tab-cloud" role="tab" aria-selected={tab === 'cloud'} aria-controls="dt2-vs-panel" tabIndex={tab === 'cloud' ? 0 : -1} className={tabClass('cloud')} data-dt2-vs-tab="cloud" onClick={() => setTab('cloud')} onKeyDown={onTabKey}>
-              <Icon name="globe" size={16} />{s.tabs.cloud}
-            </button>
-          </div>
-        </header>
+        <StudioHeader tab={tab} onTab={setTab} readyCount={readyCount} onClose={close} />
 
         <div className="dt2-vs-body" id="dt2-vs-panel" role="tabpanel" aria-labelledby={tab === 'local' ? 'dt2-vs-tab-local' : 'dt2-vs-tab-cloud'}>
           {tab === 'local' ? (
             <div className="dt2-vs-local">
-              <EngineStrip state={state} errorCode={loadError} refreshing={refreshing} onRefresh={() => { void doRefresh() }} />
-              {!state && !loadError ? <div className="dt2-vs-loading" role="status"><span className="dt2-vs-spinner" aria-hidden="true" />{s.loading}</div> : null}
-              {!state && loadError ? (
-                <div className="dt2-vs-loadfail" role="alert">
-                  <span>{describeError(new StudioApiError(loadError, ''))}</span>
-                  <button type="button" className="dt2-btn" onClick={() => { void load(false) }}><Icon name="refresh" size={15} />{s.retry}</button>
-                </div>
+              {!localDisabled ? (
+                <EngineStrip
+                  state={state} errorCode={loadError} refreshing={refreshing} onRefresh={() => { void doRefresh() }}
+                  onDisable={() => { void toggleLocal(false) }} disabling={busy === 'local-off'} canDisable={job === null}
+                />
               ) : null}
-              {state && job ? <TrainingCard state={state} /> : null}
               {notice ? <p className="dt2-vs-notice" role="status" data-dt2-vs-notice=""><Icon name="check" size={16} /><span>{notice}</span></p> : null}
               {problem ? <p className="dt2-vs-problem" role="alert"><Icon name="alert" size={16} /><span>{problem}</span></p> : null}
-              {state ? (
-                <div className="dt2-vs-grid">
+              {localDisabled ? (
+                <LocalOffCard enabling={busy === 'local-on'} onEnable={() => { void toggleLocal(true) }} />
+              ) : (
+                <>
+                  {!state && !loadError ? <div className="dt2-vs-loading" role="status"><span className="dt2-vs-spinner" aria-hidden="true" />{s.loading}</div> : null}
+                  {!state && loadError ? (
+                    <div className="dt2-vs-loadfail" role="alert">
+                      <span>{describeError(new StudioApiError(loadError, ''))}</span>
+                      <button type="button" className="dt2-btn" onClick={() => { void load(false) }}><Icon name="refresh" size={15} />{s.retry}</button>
+                    </div>
+                  ) : null}
+                  {state && job ? <TrainingCard state={state} /> : null}
+                  {state ? (
+                    <div className="dt2-vs-grid">
                   <ImportForm disabled={disabled} importing={importing} engineReady={engineReady} jobActive={job !== null} describeError={describeError} onSubmit={submitImport} />
                   <section className="dt2-vs-card dt2-vs-library" aria-label={s.voices.title}>
                     <div className="dt2-vs-library-head">
@@ -372,8 +370,10 @@ export function VoiceStudioPanel({ onClose, initialTab = 'local' }: { readonly o
                       </div>
                     )}
                   </section>
-                </div>
-              ) : null}
+                    </div>
+                  ) : null}
+                </>
+              )}
             </div>
           ) : (
             <CloudPanel onLocal={() => setTab('local')} />
@@ -381,7 +381,7 @@ export function VoiceStudioPanel({ onClose, initialTab = 'local' }: { readonly o
         </div>
 
         <footer className="dt2-vs-foot">
-          <span>{tab === 'local' ? s.footerLocal : s.footerCloud}</span>
+          <span>{tab === 'local' ? (localDisabled ? s.engine.disabled : s.footerLocal) : s.footerCloud}</span>
           <button type="button" className="dt2-btn dt2-vs-done" onClick={close}>{s.close}</button>
         </footer>
       </div>

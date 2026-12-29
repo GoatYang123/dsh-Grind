@@ -1,5 +1,5 @@
 /** 找到本机 Qwen3-TTS 的 Python、模型和 Whisper：优先复用已有的 `sweetheart` 实现，也接受环境变量和 `voice-studio.json`。 */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,7 +36,7 @@ interface RuntimeConfig {
 
 function readConfig(dataDir: string): RuntimeConfig {
   try {
-    const value = JSON.parse(readFileSync(join(dataDir, 'voice-studio.json'), 'utf8')) as unknown
+    const value = JSON.parse(readFileSync(join(dataDir, 'voice-studio.json'), 'utf8').replace(/^\uFEFF/, '')) as unknown
     return value !== null && typeof value === 'object' ? (value as RuntimeConfig) : {}
   } catch {
     return {}
@@ -47,6 +47,29 @@ const isFile = (path: string | undefined): path is string => path !== undefined 
 const isDir = (path: string | undefined): path is string => path !== undefined && existsSync(path) && statSync(path).isDirectory()
 const relativeTo = (dataDir: string, value: string): string => (isAbsolute(value) ? value : resolve(dataDir, value))
 const defaultWorkerScript = (): string => fileURLToPath(new URL('../../../voice_runtime/qwen_tts_worker.py', import.meta.url))
+
+/** 本地克隆总开关存在同一个 `voice-studio.json` 里；没有设置时默认开启（保持向后兼容）。 */
+export function readLocalEnabled(dataDir: string): boolean {
+  try {
+    const value = JSON.parse(readFileSync(join(dataDir, 'voice-studio.json'), 'utf8').replace(/^\uFEFF/, '')) as { localEnabled?: unknown }
+    return value.localEnabled !== false
+  } catch {
+    return true
+  }
+}
+
+export function writeLocalEnabled(dataDir: string, enabled: boolean): void {
+  let config: Record<string, unknown> = {}
+  try {
+    const value = JSON.parse(readFileSync(join(dataDir, 'voice-studio.json'), 'utf8').replace(/^\uFEFF/, '')) as unknown
+    if (value && typeof value === 'object' && !Array.isArray(value)) config = value as Record<string, unknown>
+  } catch { /* 新建配置 */ }
+  config.localEnabled = enabled
+  mkdirSync(dataDir, { recursive: true })
+  const tmp = join(dataDir, 'voice-studio.json.tmp')
+  writeFileSync(tmp, JSON.stringify(config, null, 2) + '\n', 'utf8')
+  renameSync(tmp, join(dataDir, 'voice-studio.json'))
+}
 
 export function resolveRuntime(options: RuntimeOptions = {}): RuntimePaths {
   const env = options.env ?? process.env

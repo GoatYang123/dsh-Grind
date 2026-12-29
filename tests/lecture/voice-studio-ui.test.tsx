@@ -288,6 +288,43 @@ describe('声音工坊 · 本地克隆', () => {
       expect(dialog.textContent).toContain('正在本地训练「我的声音」')
     })
   })
+
+  it('关闭本地克隆：立即变成已关闭面板，不显示导入和音色；重新开启后恢复', async () => {
+    let enabled = true
+    const disabledState = (): StudioState => ({
+      ...emptyState(),
+      engine: { state: 'disabled', qwenTts: false, modelPresent: true, modelDir: ENGINE.modelDir, whisperPresent: true, error: 'local-disabled', checkedAt: ENGINE.checkedAt },
+      voices: [{ ...VOICE }],
+    })
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const target = String(url)
+      calls.push({ url: target, init })
+      if (target.endsWith('/local')) {
+        enabled = Boolean((JSON.parse(String(init?.body)) as { enabled?: boolean }).enabled)
+        return json(enabled ? readyState() : disabledState())
+      }
+      return json(enabled ? readyState() : disabledState())
+    }))
+    const box = await paint(<VoiceStudioPanel onClose={() => {}} />)
+    const dialog = box.querySelector('[role="dialog"]') as HTMLElement
+    await waitFor(() => { expect(dialog.textContent).toContain('我的声音'); expect(dialog.querySelector('[data-dt2-vs-voice]')).toBeTruthy() })
+    const offButton = [...dialog.querySelectorAll('button')].find((button) => button.textContent?.trim() === '关闭本地克隆')
+    await click(offButton)
+    await waitFor(() => {
+      expect(calls.some((call) => call.url.endsWith('/local'))).toBe(true)
+      expect(dialog.textContent).toContain('不会启动 Python / Qwen3-TTS')
+      expect(dialog.querySelector('[data-dt2-vs-off]')).toBeTruthy()
+      expect(dialog.textContent).not.toContain('导入示范音频')
+      expect(dialog.querySelector('[data-dt2-vs-voice]')).toBeNull()
+    })
+    expect(JSON.parse(String(calls.find((call) => call.url.endsWith('/local'))?.init?.body))).toEqual({ enabled: false })
+    await click(dialog.querySelector('[data-dt2-vs-off] button'))
+    await waitFor(() => {
+      expect(dialog.textContent).toContain('导入示范音频')
+      expect(dialog.querySelector('[data-dt2-vs-off]')).toBeNull()
+      expect(dialog.querySelector('[data-dt2-vs-voice]')).toBeTruthy()
+    })
+  })
 })
 
 describe('设置面板里选本地音色', () => {
@@ -296,13 +333,19 @@ describe('设置面板里选本地音色', () => {
       const target = String(url)
       calls.push({ url: target })
       if (target.endsWith('/diagnostic-tutor/voice/state')) return json({ ok: true, ready: false })
+      if (target.endsWith('/diagnostic-tutor/voice/gateway')) return json({ ok: true, online: true, provider: 'bailian' })
       if (target.endsWith('/diagnostic-tutor/voice-studio/state')) return json(readyState())
       throw new Error(`unexpected request: ${target}`)
     }))
     const box = await paint(<VoicePick locale="zh" />)
     await waitFor(() => { expect(box.querySelector(`option[value="local:${VOICE.id}"]`)).toBeTruthy() })
     const groups = [...box.querySelectorAll('optgroup')]
-    expect(groups.map((group) => group.label)).toEqual(['电脑自带（免费）', '我的克隆音色（本机 Qwen3-TTS）', 'DeepSeek 语音（要先填 API Key）'])
+    expect(groups.map((group) => group.label)).toEqual(['电脑自带（免费）', '我的克隆音色（本机 Qwen3-TTS）', '云端音色（按量付费）', 'DeepSeek 语音（要先填 API Key）'])
+    const cloudOption = box.querySelector('option[value="bailian:sweetheart"]')
+    expect(cloudOption?.textContent).toBe('甜心少女 · 百炼声音复刻')
+    await change(box.querySelector('select'), 'bailian:sweetheart')
+    expect(boardPrefs().voice).toBe('bailian:sweetheart')
+    expect(box.querySelector('small')?.textContent).toContain('阿里云百炼云端合成')
     await change(box.querySelector('select'), `local:${VOICE.id}`)
     expect(boardPrefs().voice).toBe(`local:${VOICE.id}`)
     expect(box.querySelector('small')?.textContent).toContain('不上传文字')
@@ -330,5 +373,30 @@ describe('设置面板里选本地音色', () => {
       expect(box.querySelector('small')?.textContent).toContain('这个本地音色现在用不了')
     })
     expect(box.querySelector('option[value="local:v-missing000"]')).toBeNull()
+  })
+
+  it('本地克隆关闭时：列表里不出现本地音色，保留原本的云端音色，旧的本地选择退回自动并说明', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const target = String(url)
+      if (target.endsWith('/diagnostic-tutor/voice/state')) return json({ ok: true, ready: false })
+      if (target.endsWith('/diagnostic-tutor/voice/gateway')) return json({ ok: true, online: true })
+      if (target.endsWith('/diagnostic-tutor/voice-studio/state')) {
+        return json({ ...readyState(), engine: { state: 'disabled', qwenTts: false, modelPresent: true, whisperPresent: true, error: 'local-disabled', checkedAt: ENGINE.checkedAt } })
+      }
+      throw new Error(`unexpected request: ${target}`)
+    }))
+    setBoardPrefs({ voice: `local:${VOICE.id}` })
+    const box = await paint(<VoicePick locale="zh" />)
+    await waitFor(() => {
+      expect(box.querySelector('optgroup[label="我的克隆音色（本机 Qwen3-TTS）"] option[disabled]')?.textContent).toBe('本地克隆已关闭')
+      expect(boardPrefs().voice).toBe('')
+      expect(box.querySelector('small')?.textContent).toContain('本地克隆已关闭')
+    })
+    expect(box.querySelector(`option[value="local:${VOICE.id}"]`)).toBeNull()
+    expect([...box.querySelectorAll('optgroup')].map((group) => group.label)).toEqual(['电脑自带（免费）', '我的克隆音色（本机 Qwen3-TTS）', '云端音色（按量付费）', 'DeepSeek 语音（要先填 API Key）'])
+    expect(box.querySelector('option[value="bailian:sweetheart"]')?.textContent).toBe('甜心少女 · 百炼声音复刻')
+    await change(box.querySelector('select'), 'bailian:sweetheart')
+    expect(boardPrefs().voice).toBe('bailian:sweetheart')
+    expect(box.querySelector('small')?.textContent).toContain('按实际用量从你的阿里云账户扣费')
   })
 })

@@ -54,7 +54,7 @@ export function familyOf(font: string): string {
 /** 遇到能先猜的图：每次问、总是先试、总是直接听。 */
 export type Trying = 'ask' | 'try' | 'listen'
 export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
-/** `voice`：空着是自动挑电脑自带的；`system:名字`、`deepseek:音色` 或 `local:音色编号` 是自己选的。 */
+/** `voice`：空着是自动挑电脑自带的；`system:名字`、`deepseek:音色`、`bailian:音色` 或 `local:音色编号` 是自己选的。 */
 /** `sound`：关了声音，下一节、下次打开都还是关着的。 */
 /** `effort`：举手提问用哪一档推理等级。空着是用主页「模型」里给平时回答选的，那里没选就和这门课一样。 */
 export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly effort: string }
@@ -67,7 +67,7 @@ function stored(): BoardPrefs {
     return {
       font: typeof saved.font === 'string' && cleanName(saved.font) ? cleanName(saved.font) : DEFAULTS.font,
       size: SIZES.find((size) => size === saved.size) ?? DEFAULTS.size,
-      voice: typeof saved.voice === 'string' && /^(system|deepseek|local):./.test(saved.voice) ? saved.voice.slice(0, 160) : DEFAULTS.voice,
+      voice: typeof saved.voice === 'string' && /^(system|deepseek|local|bailian):./.test(saved.voice) ? saved.voice.slice(0, 160) : DEFAULTS.voice,
       trying: TRYING.find((one) => one === saved.trying) ?? DEFAULTS.trying,
       sound: saved.sound !== false,
       effort: typeof saved.effort === 'string' ? saved.effort.slice(0, 100) : DEFAULTS.effort,

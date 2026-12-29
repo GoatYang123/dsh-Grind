@@ -77,3 +77,7 @@ export function actionMs(action: Action | undefined, spokenMs: number): number {
 /** DeepSeek 语音合成的音色：海星是女声，暗潮是男声。 */
 export const CLOUD_VOICES = ['stella', 'tide'] as const
 export type CloudVoice = (typeof CLOUD_VOICES)[number]
+
+/** 由本机网关转发到阿里云百炼的云端复刻音色，按量付费；选择写成 `bailian:<id>`。 */
+export const BAILIAN_VOICES = ['sweetheart'] as const
+export type BailianVoice = (typeof BAILIAN_VOICES)[number]

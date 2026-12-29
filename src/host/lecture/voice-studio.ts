@@ -13,17 +13,14 @@ import { VOICE_LIMITS, validVoiceId } from '../../model/lecture/voice-studio.js'
 import type { LocalVoiceView, StudioState, TrainingStage } from '../../model/lecture/voice-studio.js'
 import { VoiceWorker, VoiceWorkerError } from './voice-engine.js'
 import type { EngineInfo, WorkerProgress } from './voice-engine.js'
-import { resolveRuntime } from './voice-runtime.js'
+import { disabledEngineStatus, mapEngineStatus, missingEngineStatus } from './voice-engine-status.js'
+import { readLocalEnabled, resolveRuntime, writeLocalEnabled } from './voice-runtime.js'
 import type { RuntimeOptions, RuntimePaths } from './voice-runtime.js'
 import { chars, cut, decodeImport, iso, mapWorkerErrorCode, sourceExtension, stageOf, StudioError } from './voice-import.js'
 import { VoiceLibrary, viewOf } from './voice-store.js'
 import type { StoredVoice } from './voice-store.js'
 
-const SAMPLE_TEXT = {
-  zh: '你好，我是你的导师。我们一边画，一边把它弄明白。',
-  en: 'Hi, I am your tutor. Let us draw it out and make sense of it.',
-} as const
-
+const SAMPLE_TEXT = { zh: '你好，我是你的导师。我们一边画，一边把它弄明白。', en: 'Hi, I am your tutor. Let us draw it out and make sense of it.' } as const
 /** 宿主测试里替换真实 Python 进程的接口。 */
 export interface VoiceWorkerLike {
   probe(fresh?: boolean): Promise<EngineInfo>
@@ -31,16 +28,13 @@ export interface VoiceWorkerLike {
   speak(params: Record<string, unknown>, onProgress?: (progress: WorkerProgress) => void): Promise<Record<string, unknown>>
   dispose(): Promise<void>
 }
-
 export interface StudioDeps {
   readonly runtime?: RuntimeOptions | undefined
   readonly worker?: VoiceWorkerLike | undefined
   readonly workerFactory?: ((options: { python: string; script: string; dataDir: string; modelDir?: string | undefined; whisperDir?: string | undefined; logFile?: string | undefined }) => VoiceWorkerLike) | undefined
   readonly now?: (() => Date) | undefined
 }
-
 interface Job extends NonNullable<StudioState['job']> {}
-
 export class VoiceStudio {
   #runtimeOptions: RuntimeOptions
   #runtime: RuntimePaths
@@ -52,6 +46,7 @@ export class VoiceStudio {
   #engine: StudioState['engine'] | undefined
   #engineAt = 0
   #inflight = 0 // 正在向工作进程要音频的请求数；有请求在跑时，状态轮询不往队列里塞 probe
+  #enabled = true
 
   constructor(deps: StudioDeps = {}) {
     this.#deps = deps
@@ -59,15 +54,17 @@ export class VoiceStudio {
     this.#runtime = resolveRuntime(this.#runtimeOptions)
     this.#fixedWorker = deps.worker !== undefined || deps.workerFactory !== undefined
     this.library = new VoiceLibrary(this.#runtime.dataDir, this.#runtime.voicesDir, () => this.#now)
+    this.#enabled = readLocalEnabled(this.#runtime.dataDir)
     try {
       this.library.init()
-      this.#worker = this.#makeWorker(this.#runtime)
+      this.#worker = this.#enabled ? this.#makeWorker(this.#runtime) : undefined
     } catch {
       this.library.ready = false
     }
   }
 
   get runtime(): RuntimePaths { return this.#runtime }
+  get localEnabled(): boolean { return this.#enabled }
   get #now(): Date { return this.#deps.now?.() ?? new Date() }
 
   #makeWorker(paths: RuntimePaths): VoiceWorkerLike | undefined {
@@ -93,40 +90,15 @@ export class VoiceStudio {
   #list(): LocalVoiceView[] { return this.library.sorted().map((voice) => this.#view(voice)) }
 
   #mapEngine(info: EngineInfo, extraError?: string): StudioState['engine'] {
-    const paths = this.#runtime
-    const base = {
-      python: info.python ?? undefined,
-      torch: info.torch ?? undefined,
-      cuda: info.cuda ?? undefined,
-      device: info.device ?? undefined,
-      vramMb: info.vramMb ?? undefined,
-      vramFreeMb: info.vramFreeMb ?? undefined,
-      qwenTts: info.qwenTts === true,
-      qwenTtsVersion: info.qwenTtsVersion ?? undefined,
-      modelDir: info.modelDir ?? paths.modelDir,
-      modelPresent: info.modelPresent === true,
-      modelSizeGb: info.modelSizeGb ?? undefined,
-      whisperPresent: info.whisperPresent === true,
-      checkedAt: iso(this.#now),
-    }
-    let error = extraError ?? info.error ?? undefined
-    let state: StudioState['engine']['state'] = 'ready'
-    if (!this.#fixedWorker) {
-      if (!paths.python) { state = 'missing'; error = 'python-not-found' }
-      else if (!paths.modelDir) { state = 'missing'; error = 'model-not-found' }
-    }
-    if (state !== 'missing' && (!base.qwenTts || !base.modelPresent || info.cudaAvailable !== true)) {
-      state = 'error'
-      error ||= !base.modelPresent ? 'model-incomplete' : !base.qwenTts ? 'qwen-tts-missing' : 'cuda-unavailable'
-    }
-    return { state, ...base, ...(error ? { error } : {}) }
+    return mapEngineStatus(info, { paths: this.#runtime, fixedWorker: this.#fixedWorker, now: this.#now, extraError })
   }
 
   #missingEngine(reason: string): StudioState['engine'] {
-    return {
-      state: 'missing', qwenTts: false, modelPresent: false, whisperPresent: Boolean(this.#runtime.whisperDir),
-      modelDir: this.#runtime.modelDir, error: reason, checkedAt: iso(this.#now),
-    }
+    return missingEngineStatus(this.#runtime, reason, this.#now)
+  }
+
+  #disabledEngine(): StudioState['engine'] {
+    return disabledEngineStatus(this.#runtime, this.#now)
   }
 
   #rememberEngine(info: unknown): void {
@@ -137,6 +109,7 @@ export class VoiceStudio {
   }
 
   async #probe(fresh = false): Promise<StudioState['engine']> {
+    if (!this.#enabled) return this.#disabledEngine()
     if (fresh && !this.#fixedWorker) {
       const next = resolveRuntime(this.#runtimeOptions)
       const changed = next.python !== this.#runtime.python || next.modelDir !== this.#runtime.modelDir || next.whisperDir !== this.#runtime.whisperDir || next.workerScript !== this.#runtime.workerScript
@@ -166,6 +139,7 @@ export class VoiceStudio {
   }
 
   async state(refresh = false): Promise<StudioState> {
+    if (!this.#enabled) return { ok: true, engine: this.#disabledEngine(), voices: this.#list(), job: this.#job, dataDir: this.#runtime.dataDir, checkedAt: iso(this.#now) }
     if (!refresh && this.#engine && (this.#job !== null || this.#inflight > 0 || Date.now() - this.#engineAt < 20_000)) {
       return { ok: true, engine: this.#engine, voices: this.#list(), job: this.#job, dataDir: this.#runtime.dataDir, checkedAt: iso(this.#now) }
     }
@@ -176,9 +150,31 @@ export class VoiceStudio {
 
   async refresh(): Promise<StudioState> { return this.state(true) }
 
-  #ensureReady(): void {
-    if (!this.library.ready) throw new StudioError('storage-failed', 'The local voice library folder is not writable.')
+  /** 本地克隆总开关：关闭时立刻释放工作进程和显存，并把选择写进 voice-studio.json，重开 DSH 也不会自动启动。 */
+  async setLocalEnabled(enabled: boolean): Promise<StudioState> {
+    this.#ensureReady()
+    if (this.#job) throw new StudioError('busy', '本地训练还在进行，等它完成再关闭。')
+    if (enabled !== this.#enabled) {
+      try {
+        writeLocalEnabled(this.#runtime.dataDir, enabled)
+      } catch (error) {
+        throw new StudioError('storage-failed', error instanceof Error ? error.message : 'Could not save the local voice setting.')
+      }
+      this.#enabled = enabled
+      this.#engine = undefined
+      this.#engineAt = 0
+      const old = this.#worker
+      this.#worker = undefined
+      if (old && !this.#fixedWorker) await old.dispose().catch(() => undefined)
+    }
+    if (enabled) {
+      this.#worker ??= this.#makeWorker(this.#runtime)
+      return this.state(true)
+    }
+    return this.state(false)
   }
+
+  #ensureReady(): void { if (!this.library.ready) throw new StudioError('storage-failed', 'The local voice library folder is not writable.') }
 
   #requireVoice(id: string): StoredVoice {
     const voice = validVoiceId(id) ? this.library.voices.get(id) : undefined
@@ -188,6 +184,7 @@ export class VoiceStudio {
 
   async importVoice(body: unknown): Promise<LocalVoiceView> {
     this.#ensureReady()
+    if (!this.#enabled) throw new StudioError('local-disabled', '本地克隆已关闭。')
     if (this.#job) throw new StudioError('busy', '另一个音色正在提炼，请等它完成。')
     const ready = await this.state(false)
     if (ready.engine.state !== 'ready') throw new StudioError('engine-unavailable', ready.engine.error ?? 'engine-unavailable')
@@ -222,6 +219,7 @@ export class VoiceStudio {
 
   async retrainVoice(id: string): Promise<LocalVoiceView> {
     this.#ensureReady()
+    if (!this.#enabled) throw new StudioError('local-disabled', '本地克隆已关闭。')
     const voice = this.#requireVoice(id)
     if (this.#job) throw new StudioError('busy', '另一个音色正在提炼，请等它完成。')
     if (voice.status === 'training') throw new StudioError('busy', '这个音色正在提炼。')
@@ -322,6 +320,7 @@ export class VoiceStudio {
 
   /** 给声音工坊试听：优先用现成的 preview.wav；没有或换了句子就调用工作进程合成，并按句缓存。 */
   async sample(id: string, text?: string): Promise<{ audio: Buffer; cached: boolean }> {
+    if (!this.#enabled) throw new StudioError('local-disabled', '本地克隆已关闭。')
     const voice = this.#requireVoice(id)
     if (voice.status !== 'ready') throw new StudioError('not-ready', '这个音色还没准备好。')
     if (text === undefined && voice.preview) {
@@ -355,6 +354,7 @@ export class VoiceStudio {
 
   /** 白板朗读走这里。错误代号是 `local-missing` / `local-busy` / `local-failed`，界面据此换回系统语音。 */
   async speak(id: string, text: string): Promise<Buffer> {
+    if (!this.#enabled) throw new StudioError('local-missing', '本地克隆已关闭。')
     const voice = validVoiceId(id) ? this.library.voices.get(id) : undefined
     if (!voice || voice.status !== 'ready') throw new StudioError('local-missing', '这个本地音色现在不可用。')
     const clean = text.replace(/\s+/g, ' ').trim()
@@ -389,7 +389,7 @@ export class VoiceStudio {
   }
 
   /** `/diagnostic-tutor/voice/speak` 校验 local:<id> 时用。 */
-  localIds(): string[] { return this.library.localIds() }
+  localIds(): string[] { return this.#enabled ? this.library.localIds() : [] }
 
   async dispose(): Promise<void> {
     const worker = this.#worker
