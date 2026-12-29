@@ -11,6 +11,16 @@
 
 > 本地克隆与阿里云云端复刻是两套独立服务：本地用开源 Qwen3-TTS Base；阿里云百炼「音色复刻」当前官方支持模型列表**不包含**开源 Qwen3-TTS，云端音色也不会自动出现在本地列表里。
 
+## 界面预览
+
+以下为真实组件与样式的界面预览（使用虚构示例数据，仅用于说明界面）：
+
+![云端音色管理与一键导入入口](images/voice-studio/cloud-voice-management.png)
+
+![一键导入：连接百炼](images/voice-studio/quick-import-connect.png)
+
+![一键导入：确认信息并试听](images/voice-studio/quick-import-guide.png)
+
 ## 怎么用
 
 1. 打开一节白板，点右下角的「声音、语速和字体」（滑块图标）。
