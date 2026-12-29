@@ -50,7 +50,7 @@ function Loop({a,w,zh,hide,sat,trying}:{a:Load;w:number;zh:boolean;hide:boolean;
 function LoadLine({a,box,zh,supply,upper}:{a:Load;box:Layout;zh:boolean;supply:number;upper:number}){
   const mark=useMark(),hide=waitingForMark(mark),axis=axes(box,0,.8,0,upper)
   const {X,Y,l,r,u,b,dx,dy}=axis,x=X(a.vd),y=Y(a.current),end=Math.min(.8,a.supply)
-  const title=hide?zh?'标出 VD':'Mark VD':'Vs/R = '+readCurrent(a.supply/a.r)
+  const title=hide?mark?.choice?'VD = ?':zh?'标出 VD':'Mark VD':'Vs/R = '+readCurrent(a.supply/a.r)
   return <g>
     <Axes axis={axis} xTicks={[0,.2,.6,.8]} yTicks={[0,upper/2,upper]} xTitle="VD (V)" yTitle="I (mA)" subtitle={title} tone={blue}/>
     {!hide&&<>
@@ -74,12 +74,12 @@ function LoadLine({a,box,zh,supply,upper}:{a:Load;box:Layout;zh:boolean;supply:n
 }
 
 export function DiodeLoad(props:SceneProps){
-  const {p,t,zh,counterpart}=props,box=layout(props),{cw,w,h,dy}=box,hide=waitingForMark(useMark())
+  const {p,t,zh,counterpart}=props,box=layout(props),{cw,w,h,dy}=box,mark=useMark(),hide=waitingForMark(mark)
   const a=diodeLoad(p,hide?6:t),upper=Math.max(currentScale(p),counterpart?currentScale(counterpart):0)
   const sum=`${voltage(a.supply)} ≈ ${voltage(a.vr)} + ${voltage(a.vd)}`
   return <g>
     <g transform={`translate(0 ${dy})`}><Loop a={a} w={cw} zh={zh} hide={hide} sat={p.isat!} trying={!!props.trying}/></g>
     <LoadLine a={a} box={box} zh={zh} upper={upper} supply={p.supply!}/>
-    <Label x={w/2} y={h-11} width={w-20} size={18} strong text={hide?zh?'沿横轴标出二极管电压':'Mark the diode drop on the horizontal axis':sum} id="loop" tone={hide?blue:navy}/>
+    <Label x={w/2} y={h-11} width={w-20} size={18} strong text={hide?mark?.choice?'Vs = VR + VD':zh?'沿横轴标出二极管电压':'Mark the diode drop on the horizontal axis':sum} id="loop" tone={hide?blue:navy}/>
   </g>
 }

@@ -155,11 +155,11 @@ export type ProbeKind = z.infer<typeof ProbeKindSchema>;
 export declare const JUDGE_VERDICTS: readonly ["solid", "partial", "gap", "misconception", "skipped"];
 export declare const VerdictSchema: z.ZodEnum<{
     gap: "gap";
+    skipped: "skipped";
+    solid: "solid";
     partial: "partial";
     misconception: "misconception";
     claimed: "claimed";
-    solid: "solid";
-    skipped: "skipped";
 }>;
 export type Verdict = z.infer<typeof VerdictSchema>;
 /** 学习者的回答。只有插件写：从对话事件捕获（chat）或卡片作答（card）。 */
@@ -178,11 +178,11 @@ export type Answer = z.infer<typeof AnswerSchema>;
 export declare const JudgmentSchema: z.ZodObject<{
     verdict: z.ZodEnum<{
         gap: "gap";
+        skipped: "skipped";
+        solid: "solid";
         partial: "partial";
         misconception: "misconception";
         claimed: "claimed";
-        solid: "solid";
-        skipped: "skipped";
     }>;
     reason: z.ZodString;
     misconception: z.ZodOptional<z.ZodString>;
@@ -225,11 +225,11 @@ export declare const ProbeSchema: z.ZodObject<{
     judgment: z.ZodOptional<z.ZodObject<{
         verdict: z.ZodEnum<{
             gap: "gap";
+            skipped: "skipped";
+            solid: "solid";
             partial: "partial";
             misconception: "misconception";
             claimed: "claimed";
-            solid: "solid";
-            skipped: "skipped";
         }>;
         reason: z.ZodString;
         misconception: z.ZodOptional<z.ZodString>;

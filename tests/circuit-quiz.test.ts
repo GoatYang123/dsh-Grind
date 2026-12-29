@@ -56,6 +56,60 @@ it('反求数值和开关状态时，未答视图不携带被遮住的量',()=>{
     expect(original.parts.find(p=>p.id===id)).toHaveProperty(id==='S'?'closed':'value')
   }
 })
+it('反求两位编号的开关也要遮住状态，核对答案，作答后再揭开',async()=>{
+  const app=await planned()
+  await heard(app,'l1')
+  const circuit=branch()
+  delete circuit.find
+  circuit.parts.find(p=>p.kind==='switch')!.id='S12'
+  const q={question:'R3 carries 0.5 A. Is S12 open or closed?',options:['S12 open','S12 closed'],why:'Closing S12 puts R2 in parallel with R3.'}
+  const submit=(answer:string)=>app.use(app.a,'course_quiz',{lesson:'l1',questions:[{...q,circuit,answer},old]})
+  await expect(submit('S12 closed')).rejects.toThrow('hide to S12')
+  circuit.hide='S12'
+  await expect(submit('S12 open')).rejects.toThrow('differ')
+  await submit('S12 closed')
+  const item=(await app.post('/lesson',{lessonId:'l1'})).view.lessons[0]!.quiz!.items[0]!
+  expect(item.circuit!.parts.find(p=>p.id==='S12')).not.toHaveProperty('closed')
+  const answered=await app.post('/quiz/answer',{lessonId:'l1',no:1,index:0,choice:item.options.indexOf('S12 closed')})
+  expect(answered.view.lessons[0]!.quiz!.items[0]!.circuit).toEqual(circuit)
+})
+it('反求 S12 时，已知的 K10 不会因排在前面而被遮住',()=>{
+  const circuit=branch(false)
+  delete circuit.find
+  circuit.parts.find(p=>p.kind==='switch')!.id='S12'
+  circuit.parts.splice(2,0,{id:'K10',kind:'switch',a:'B1',b:'C1',closed:true})
+  circuit.wires=['C1-D1','A3-D3']
+  const q={question:'K10 is closed. R3 carries 0.75 A. Is S12 open or closed?',options:['open','closed'],answer:'open',circuit}
+  expect(circuitProblems(q).join()).toContain('hide to S12')
+  circuit.hide='S12'
+  expect(circuitProblems(q)).toEqual([])
+  expect(circuitProblems({...q,question:'K10 已闭合，R3 电流为 0.75 A。开关 S12 处于什么状态？',options:['断开','闭合'],answer:'断开'})).toEqual([])
+  expect(circuitProblems({...q,options:['K10 open','K10 closed'],answer:'K10 open'})).not.toHaveLength(0)
+})
+it('假设改变 S12 后问支路通断，或问该如何设置 S12，都要保留原图',()=>{
+  const circuit=branch(false)
+  delete circuit.find
+  circuit.parts.find(p=>p.kind==='switch')!.id='S12'
+  expect(circuitProblems({circuit,question:'If S12 closes, will the path through R2 be open or closed?',options:['open','closed'],answer:'closed'})).toEqual([])
+  expect(circuitProblems({circuit,question:'If you toggle S12, is S12 open or closed?',options:['open','closed'],answer:'closed'})).toEqual([])
+  expect(circuitProblems({circuit,question:'To get 0.5 A through R3, how must S12 be set?',options:['S12 open','S12 closed'],answer:'S12 closed'})).toEqual([])
+})
+it('问测量条件下的初态要遮，假设操作后的通断不遮',()=>{
+  const circuit=branch(false)
+  delete circuit.find
+  circuit.parts.find(p=>p.kind==='switch')!.id='S12'
+  const errors=(question:string,options:string[])=>circuitProblems({circuit,question,options,answer:options[0]!}).join()
+  expect(errors('If switch S12 closes, will the path through R2 be open or closed?',['closed','open'])).toBe('')
+  for(const when of ['如果闭合 S12','如果把 S12 闭合','如果开关 S12 闭合','若将开关 S12 合上','如果把 s12 闭合'])
+    expect(errors(when+'，R2 支路是断开还是闭合？',['闭合','断开']),when).toBe('')
+  expect(errors('Suppose R3 carries 0.75 A. Closing S12 would reduce it. Is S12 open or closed?',['S12 open','S12 closed'])).toContain('hide to S12')
+  expect(errors('如果切换开关 S12，S12 现在是断开还是闭合？',['S12 闭合','S12 断开'])).toBe('')
+  expect(errors('If S12 is toggled, is S12 open or closed?',['closed','open'])).toBe('')
+  expect(errors('When R3 carries 0.5 A, is S12 open or closed?',['S12 closed','S12 open'])).toContain('hide to S12')
+  expect(errors('R3 carries 0.75 A in the reverse direction. Is switch S12 open or closed?',['open','closed'])).toContain('hide to S12')
+  expect(errors('不切换开关时，开关 S12 处于什么状态？',['断开','闭合'])).toContain('hide to S12')
+  expect(errors('开关 S12 是否闭合？',['S12 闭合','S12 断开'])).toContain('hide to S12')
+})
 it('真实课程工具写入，关掉再开，原题、错题、小抄和次日回顾接线相同',async()=>{
   vi.useFakeTimers({toFake:['Date']})
   vi.setSystemTime(new Date('2026-12-29T10:00'))

@@ -78,7 +78,7 @@ function Curve({a,p,box,zh,bound}:{a:State;p:Params;box:Layout;zh:boolean;bound:
   const {X,Y,l,u,b}=axis,x=X(a.vin),y=Y(a.output),mx=X(a.vm)
   const {vdd,beta,vtn,vtp}=p
   const line=useMemo(()=>samples({vdd:vdd!,beta:beta!,vtn:vtn!,vtp:vtp!},a.vm),[vdd,beta,vtn,vtp,a.vm])
-  const title=hide?zh?'标出输出电压':'Mark Vo':'VM = '+voltage(a.vm)
+  const title=hide?mark?.choice?'Vo = ?':zh?'标出输出电压':'Mark Vo':'VM = '+voltage(a.vm)
   return <g>
     <Axes axis={axis} xTicks={[0,bound]} yTicks={[0,bound/2,bound]} xTitle="Vin (V)" yTitle="Vo (V)" subtitle={title} tone={navy}/>
     <Guide x={x} u={x} y={u} v={b} color={blue} width={1.7}/>
@@ -97,12 +97,12 @@ function Curve({a,p,box,zh,bound}:{a:State;p:Params;box:Layout;zh:boolean;bound:
 }
 
 export function CmosGate(props:SceneProps){
-  const {p,t,zh,counterpart}=props,box=layout(props),{cw,w,h,dy}=box,hide=waitingForMark(useMark())
+  const {p,t,zh,counterpart}=props,box=layout(props),{cw,w,h,dy}=box,mark=useMark(),hide=waitingForMark(mark)
   const a=inverter(p,hide?6:t),step=a.logic==='trip'?(zh?'阶跃临界':'At VM · no bit'):(zh?'阶跃近似 ':'Step model ')+a.logic
   return <g>
     <g transform={`translate(0 ${dy})`}><Gates p={p} a={a} w={cw} zh={zh} hide={hide} trying={!!props.trying}/></g>
     <Curve p={p} a={a} box={box} zh={zh} bound={Math.max(a.v,counterpart?.vdd??0)}/>
-    {hide?<Label x={w/2} y={h-11} width={w-20} text={zh?'在蓝色竖线上标出你的预测':'Place your mark on the blue vertical line'} size={17} tone={blue}/>:
+    {hide?<Label x={w/2} y={h-11} width={w-20} text={mark?.choice?(zh?'蓝线对应给定的输入':'Blue line · given input'):zh?'在蓝色竖线上标出你的预测':'Place your mark on the blue vertical line'} size={17} tone={blue}/>:
       <g>
         <Label x={w*.26} y={h-11} width={w*.49} text={`IDD ${fmt(a.current,5)} mA`} size={18} tone={teal} strong id="idd"/>
         <Guide x={w*.553} u={w*.62} y={h-16} v={h-16} color={warm} width={2.6}/>

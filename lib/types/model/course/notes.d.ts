@@ -1,4 +1,4 @@
-import type { Circuit } from '../circuit/plan.js';
+import type { Circuit, LabFigure } from '../circuit/plan.js';
 import type { Piece } from '../lecture/retell.js';
 import type { LectureView, LessonSheet, NoteStyle } from '../lecture/types.js';
 import type { FirstStep } from './gauge.js';
@@ -13,6 +13,7 @@ export interface Slip {
 }
 /** `options`：解析里拿 A、B、C 指选项时才带上，照出题时的顺序。 */
 export interface MissedQuestion {
+    readonly lab?: LabFigure;
     readonly circuit?: Circuit;
     readonly question: string;
     readonly answer: string;

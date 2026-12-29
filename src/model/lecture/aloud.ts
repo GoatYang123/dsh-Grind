@@ -314,7 +314,10 @@ const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s*([�
 
 /** 一条公式念出来是什么。`tex` 不带 $。 */
 export function readTex(tex: string, zh: boolean): string {
-  const written = joinTex(tex).replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
+  const colons = joinTex(tex).replace(/\\(?:colon|ratio)(?![a-zA-Z])|[：∶]/g, ':')
+    // `f: A \to B` 的冒号不是比，停一下
+    .replace(/^(\s*[a-zA-Z]\w*\s*):(?=\s*(?:[A-Z]|\\math).*(?:\\(?:to|rightarrow|longrightarrow|hookrightarrow)(?![a-zA-Z])|→))/, '$1,')
+  const written = colons.replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
   const reader = new Reader(written.match(TOKEN) ?? [], zh ? 0 : 1)
   return reader.compose(reader.list(() => false)).replace(/[，,；;]$/, '')
 }

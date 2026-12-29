@@ -2,6 +2,19 @@
 const motor=/电(?:动)?机|马达|\bmotors?\b/i
 const mos=/\bn?MOS(?:FET)?\b|MOS\s*管|场效应(?:管|晶体管)/i
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:左视图|俯视图|主视图|从左[侧边面]?看|从上[面方]?看|长对正|高平齐|宽相等|left view|top view|front view)$/i,/工程制图|机械制图|第一角|三视图|engineering drawing|first.angle/i,'firstangle'],
+  [/^(?:剖面线|剖切|剖视|切到孔|孔径|section lines?|hatching|section cut)$/i,/工程制图|机械制图|剖视图|沉孔|engineering drawing|counterbore/i,'sectioncut'],
+  [/^(?:短路|串并联|电阻化简|旁路|short circuit|bypass)$/i,/等效电阻|混联电路|电阻网络|resistive network/i,'netfold'],
+  [/^(?:负电流|电流为负|电流为什么是负的|回路方程|参考方向|negative current|loop equation)$/i,/节点电压|基尔霍夫|电路方程|结点电压|kirchhoff|nodal analysis/i,'nodewalk'],
+  [/^(?:置零|开路电压|等效内阻|负载电压|叠加|source suppression|open.circuit voltage)$/i,/戴维[南宁]|电路叠加|线性电路|th[eé]venin|circuit superposition/i,'sourceport'],
+  [/^(?:反相|削顶|动态工作点|负半周|clipping|inversion)$/i,/共射|共发射极|common.emitter/i,'cescope'],
+  [/^(?:回滚|撤销|撤销合并|快照|rollback|undo|snapshot)$/i,/并查集|DSU|union.find/i,'ufundo'],
+  [/^(?:建表|失配表|前缀表|前缀函数|next\s*(?:表|数组)?|LPS|prefix function|failure table)$/i,/KMP|模式匹配|Knuth.Morris.Pratt/i,'kmptable'],
+  [/^(?:队列空了|入度|出队顺序|有环吗|入度为\s*0|in.degree)$/i,/拓扑排序|Kahn|topological sort/i,'topoqueue'],
+  [/^(?:反冲|斜面为什么动|楔块|移动多少|recoil)$/i,/可动斜面|斜面体|楔块|moving wedge/i,'recoilwedge'],
+  [/^(?:零延时|零延迟|过零延时|零时延|符合窗|符合窗口|zero delay|coincidence window)$/i,/HBT|反?聚束|光子关联|强度关联|Hanbury|photon correlation/i,'lightpairs'],
+  [/^(?:符合概率|同时到达|符合谷|时间延迟|coincidence probability)$/i,/双光子干涉|\bHOM\b|Hong.Ou.Mandel/i,'lighthom'],
+  [/^(?:本振|压缩|相位角|零拍|squeezing|local oscillator)$/i,/压缩态|压缩光|光场|量子光学|quantum optics/i,'lightnoise'],
   [/^(?:(?:d|q|dq)\s*轴(?:电流)?|i_?d\s*(?:和|与|、)\s*i_?q|转子位置误差|电角误差|电流解耦|磁链和转矩|d.axis|q.axis|dq currents?|Clarke|Park)$/i,/矢量控制|磁场定向|永磁同步|\bFOC\b|PMSM|field.oriented|synchronous motor/i,'vectorfoc'],
   [/^(?:悬空相|反电势|过零|过零点|哪相悬空|怎么换相|换相滞后|六步法|floating phase|zero crossing|back EMF)$/i,/六步换相|无刷直流|无刷电机|BLDC|brushless DC/i,'sixstep'],
   [/^(?:[全整]步(?:[和与]半步)?|半步|步序|半步电流|折返|反转|每步走多远|怎么换方向|走几个脉冲|half step|full step)$/i,/步进电机|步进马达|步进电动机|stepper/i,'stepdrive'],

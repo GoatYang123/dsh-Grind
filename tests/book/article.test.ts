@@ -17,7 +17,7 @@ import { boot } from '../boot.js'
 import { lesson, QUESTIONS } from '../course-flow.js'
 import { ARTICLE, page, seedArticle, TITLE } from './article.js'
 import { P2022, seedPapers } from './papers.js'
-import { PAGES, seed } from './shelf.js'
+import { line, PAGES, seed } from './shelf.js'
 
 /** 这个人对开头三道题怎么答。 */
 const told = (purpose: Purpose, footing: Footing, room: Room, locale: 'zh' | 'en' = 'zh') => (['purpose', 'footing', 'room'] as const).map((one, i) => ({ question: READING[locale][one].question, answer: (READING[locale][one].options as Record<string, string>)[[purpose, footing, room][i]!]! }))
@@ -102,6 +102,24 @@ describe('认论文', () => {
     expect([PAGES, P2022].map((pages) => dissect(pages).likely)).toEqual([false, false])
     expect(dissect(PAGES)).toEqual({ likely: false, parts: [] })
     expect(dissect(PAGES, true).parts.map(({ id }) => id)).toContain('f2.1')
+  })
+
+  it('无 Abstract/首页 arXiv 但有参考文献和完整学术章节的论文能认出；课程设计报告不当成论文', () => {
+    const preprint = [
+      page(line(0.1, 'Accelerating Decoding with Speculative Sampling', 0.03), line(0.25, '1 Introduction', 0.02), line(0.45, '2 Related Work', 0.02)),
+      page(line(0.1, '3 Results', 0.02), line(0.4, '4 Conclusion', 0.02)),
+      page(line(0.1, 'References', 0.02), line(0.15, '[1] Sample citation.', 0.015)),
+    ]
+    const courseReport = [
+      page(line(0.1, '《课程》课程设计报告', 0.03), line(0.3, '摘要', 0.02), line(0.35, '这里是实验摘要。', 0.015)),
+      page(line(0.1, '1 背景与目标', 0.02), line(0.2, '这里是正文内容。', 0.015)),
+      page(line(0.1, '参考文献', 0.02), line(0.15, '[1] Sample citation.', 0.015)),
+    ]
+    expect(dissect(preprint).likely).toBe(true)
+    expect(dissect(courseReport).likely).toBe(false)
+    // 教材里也有这些节名，书末也有参考文献
+    const textbook = Array.from({ length: 200 }, (_, i) => page(line(0.1, ({ 3: 'Introduction', 40: 'Methods', 90: 'Discussion', 195: 'References' } as Record<number, string>)[i] ?? `Text ${i}`, 0.02)))
+    expect(dissect(textbook).likely).toBe(false)
   })
 
   it('按几个字剪一段；字不在这一页、跨了栏，说得清为什么', () => {

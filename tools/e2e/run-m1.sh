@@ -123,7 +123,7 @@ if [ "$mode" = mock ]; then
 - id: llm-pi-ai
   config:
     providers:
-      mock-local:
+      ${DTUTOR_MOCK_PROVIDER:-mock-local}:
         displayName: Mock Tutor
         apiKeyEnv: DTUTOR_MOCK_TOKEN
         api: openai-completions
@@ -135,7 +135,7 @@ if [ "$mode" = mock ]; then
 ${DTUTOR_MOCK_SEES:+            input: [text, image]}
 - id: agent-default-model
   config:
-    provider: mock-local
+    provider: ${DTUTOR_MOCK_PROVIDER:-mock-local}
     model: mock-tutor
 YAML
   if [ "${DTUTOR_MOCK_SEARCH:-}" = 1 ]; then
@@ -185,7 +185,7 @@ if [ "$mode" = mock ]; then
   if [ "${DTUTOR_MOCK_HOST_QUESTION:-}" = "1" ]; then
     mock_args+=(--host-question)
   fi
-  "${clean_env[@]}" DTUTOR_MOCK_BLUEPRINT="$blueprint" "$node" "$e2e/mock-model.mjs" "${mock_args[@]}" > "$root/mock-model.log" 2>&1 &
+  "${clean_env[@]}" DTUTOR_MOCK_BLUEPRINT="$blueprint" DTUTOR_MOCK_STALL="${DTUTOR_MOCK_STALL:-}" "$node" "$e2e/mock-model.mjs" "${mock_args[@]}" > "$root/mock-model.log" 2>&1 &
   mock_pid=$!
   for ((i=0;i<100;i++)); do
     kill -0 "$mock_pid" 2>/dev/null || die "假模型未能启动，见 $root/mock-model.log"

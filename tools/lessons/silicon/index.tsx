@@ -1,10 +1,7 @@
-/** 两条路径只编排已登记的真实课堂。下文是换题时的提示，不改导师的课程和实验数据。 */
-import {useLayoutEffect,useRef} from 'react'
-import {lesson,topics as registered,type Pair} from '../labs/cases.js'
+import {lesson,topics as registered} from '../labs/cases.js'
+import {makePaths,type Track} from '../labs/routes.js'
 import {carriers} from './carriers.js'
 
-type Unit={title:Pair;rows:[key:string,zh:string,en:string][]}
-type Track={id:'motors'|'chips';name:Pair;units:Unit[]}
 export const tracks:Track[]=[
   {id:'motors',name:['电机','Motors'],units:[
     {title:['线圈怎样转起来','Coils and fields'],rows:[
@@ -48,69 +45,13 @@ export const tracks:Track[]=[
     ]},
   ]},
 ]
-const rows=(t:Track)=>t.units.flatMap(g=>g.rows).filter(([k])=>Object.hasOwn(registered,k))
-export function progress(key:string){
-  const track=tracks.find(t=>rows(t).some(([k])=>k===key))??tracks[0]!
-  const list=rows(track),i=list.findIndex(([k])=>k===key)
-  return {track,list,i,next:list[i+1]}
-}
-export function destination(raw:string){
-  const track=tracks.find(t=>t.id===raw)
-  if(track)return rows(track)[0]?.[0]
-  return undefined
-}
 
-export function pathways(){
-  const groups=tracks.map(t=>({title:t.name,keys:rows(t).map(([k])=>k)}))
-  const topics:Record<string,Pair>={}
-  for(const track of tracks)for(const [k,zh,en] of rows(track))topics[k]=[zh,en]
-  return {groups,topics,subject:['Grind','Grind'] as Pair,questions:new Map<string,{missing?:boolean}>(),
-    question(_id:string,_zh:boolean):string|undefined{return undefined},
-    lesson:(id:string,zh:boolean)=>{
-      const intro=Object.hasOwn(carriers,id)?carriers[id]:undefined
-      const segment=lesson(id,zh,intro?carriers:undefined)
-      if(intro)segment.title=intro.title[zh?0:1]
-      const a=segment.steps[0]?.do
-      if(a?.type==='write')a.text=(zh?'原题 · ':'Original · ')+a.text
-      return segment
-    }}
-}
-
-export function Tracks({name,zh}:{name:string;zh:boolean}){
-  const {track}=progress(name)
-  return <nav className="dt2-path-tabs" aria-label={zh?'选一条路线':'Choose a track'}>
-    {tracks.map(t=><a key={t.id} href={'#'+t.id} aria-current={t===track?'page':undefined}>{t.name[zh?0:1]}</a>)}
-  </nav>
-}
-
-export function Index({name,zh}:{name:string;zh:boolean}){
-  const {track,list}=progress(name)
-  const current=useRef<HTMLAnchorElement>(null)
-  useLayoutEffect(()=>{
-    const a=current.current
-    if(a&&a.getBoundingClientRect().height>0)a.scrollIntoView({block:'nearest'})
-  },[name])
-  return <nav className="dt2-path-index" aria-label={zh?'本路线的课':'Lesson index'}>
-    {track.units.map(({title,rows})=><section key={title[1]}>
-      <h3>{title[zh?0:1]}</h3>
-      {rows.map(([key,cn,en])=>{
-        const i=list.findIndex(([k])=>k===key)
-        if(i<0)return null
-        const active=key===name
-        return <a key={key} href={'#'+key} ref={active?current:null} aria-current={active?'step':undefined}>
-          <span>{String(i+1).padStart(2,'0')}</span>{zh?cn:en}
-        </a>
-      })}
-    </section>)}
-  </nav>
-}
-
-/** 讲完最后一句再显示下一课。学生仍可以回看前面任一步。 */
-export function Continue({name,zh}:{name:string;zh:boolean}){
-  const {next}=progress(name)
-  if(!next)return null
-  return <a className="dt2-path-forward dt2-bound" href={'#'+next[0]}>
-    {zh?'下一课':'Next lesson'}<span> · {next[zh?1:2]}</span>
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden><path d="m8 5 5 5-5 5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-  </a>
-}
+export const {pathways,progress,destination,Tracks,Index,Continue} =
+  makePaths(tracks,k=>Object.hasOwn(registered,k),(id,zh)=>{
+    const intro=Object.hasOwn(carriers,id)?carriers[id]:undefined
+    const segment=lesson(id,zh,intro?carriers:undefined)
+    if(intro)segment.title=intro.title[zh?0:1]
+    const a=segment.steps[0]?.do
+    if(a?.type==='write')a.text=(zh?'原题 · ':'Original · ')+a.text
+    return segment
+  })

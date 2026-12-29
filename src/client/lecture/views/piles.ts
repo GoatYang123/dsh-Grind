@@ -9,14 +9,14 @@ export const SCALED: ReadonlySet<string> = new Set<Item['kind']>(['diagram', 'pl
 /** 整段里有没有图、有没有字，一开始就看好，免得讲到一半突然变成两栏。书页和导师画的图也各占一边，对着看。 */
 /** 主图和实验：讲它的时候一直停在眼前。 */
 export const isMain = ({ kind }: Pick<Item, 'kind'>): boolean => kind === 'scene' || kind === 'physics'
-const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term'])
+const TEXTS: ReadonlySet<string> = new Set(['write', 'derive', 'term', 'said'])
 /** 从学习者自己的资料上来的：书页、卷子上的题、论文上剪的一块。 */
 export const SHEETS: ReadonlySet<string> = new Set<Item['kind']>(['page', 'exam', 'clip'])
-/** 每一段的板上会有哪几种东西。用到前面几段的，会接一份过来，也算这一段的。 */
-export function kindsIn(beats: PlayerView['beats']): ReadonlyMap<string, ReadonlySet<string>> {
+/** 每一段的板上会有哪几种东西。用到前面几段的，会接一份过来，也算这一段的。`spoken`：讲的话也摆在板上。 */
+export function kindsIn(beats: PlayerView['beats'], spoken = false): ReadonlyMap<string, ReadonlySet<string>> {
   const segments = new Set(beats.map(({ segment }) => segment))
   const made = new Map([...segments].flatMap(({ steps }) => steps.flatMap(({ do: action }) => (action && 'id' in action ? [[action.id, action.type] as const] : []))))
-  return new Map([...segments].map(({ id, steps }) => [id, new Set<string>(steps.flatMap(({ do: action }) => (action && 'target' in action ? made.get(action.target) ?? [] : action?.type ?? [])))]))
+  return new Map([...segments].map(({ id, steps }) => [id, new Set<string>([...(spoken ? ['said'] : []), ...steps.flatMap(({ do: action }) => (action && 'target' in action ? made.get(action.target) ?? [] : action?.type ?? []))])]))
 }
 export const some = (kinds: ReadonlySet<string> | undefined, of: ReadonlySet<string>): boolean => [...kinds ?? []].some((kind) => of.has(kind))
 export function splitting(kinds: ReadonlyMap<string, ReadonlySet<string>>): ReadonlySet<string> {

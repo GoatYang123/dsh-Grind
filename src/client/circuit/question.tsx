@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { copyCircuit } from '../../model/circuit/plan.js'
-import type { Circuit } from '../../model/circuit/plan.js'
+import { ExperimentQuestion } from './experiment.js'
+import type { Circuit, LabFigure } from '../../model/circuit/plan.js'
 import { solveDC } from '../../model/circuit/solve.js'
 import { reading } from '../../model/circuit/steps.js'
 import { useLocale } from '../text.js'
@@ -46,9 +47,10 @@ function Explanation({d,compact}:{d:Circuit;compact:boolean}){
   </div>
 }
 
-export function QuestionFigure({circuit,answered=true,compact=false}:{
-  circuit?:Circuit|undefined;answered?:boolean;compact?:boolean
+export function QuestionFigure({circuit,lab,answered=true,compact=false}:{
+  lab?:LabFigure|undefined;circuit?:Circuit|undefined;answered?:boolean;compact?:boolean
 }):ReactNode{
+  if(lab)return <ExperimentQuestion lab={lab} answered={answered}/>
   if(!circuit)return null
   if(!answered)return <div className="dt2-dc" data-dc-mode="question"><Drawing circuit={copyCircuit(circuit,true)}/></div>
   return <Explanation key={JSON.stringify(circuit)} d={circuit} compact={compact}/>

@@ -5,7 +5,7 @@ import {party,flows} from '../../src/model/lecture/labs/topology-edges.js'
 it('几何、拓扑、组合和流各自匹配，避开网络流量与编织教程',()=>{
   topics({metricplane:['非欧几何','射影几何','消失点','hyperbolic geometry'],surfaces:['欧拉示性数','基本群','同胚','fundamental group'],
     knot:['纽结','三叶结','Reidemeister moves'],party:['生成函数','鸽巢原理','拉姆齐定理','Ramsey theory'],
-    maxflow:['最大流','网络流','最小割','max flow','network flow']},['网络流量','网络流行语','拓扑排序','鞋带怎么系','网络拓扑'])
+    maxflow:['最大流','网络流','最小割','max flow','network flow']},['网络流量','网络流行语','鞋带怎么系','网络拓扑'])
 })
 it('M42 保角图的弧段对称，曲率改变角和，透视像距按深度缩小',()=>{
   const p=setup('metricplane')

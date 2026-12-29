@@ -17,6 +17,6 @@ export declare function probeMos(p: Params, t: number): {
     readonly charge: (x: number) => number;
     readonly I: (u: number) => number;
 };
-export declare function modeName(s: ReturnType<typeof probeMos>['state'], zh: boolean): "线性区" | "Linear" | "截止" | "Cutoff" | "Saturation" | "Pinch-off" | "饱和区" | "刚好夹断";
+export declare function modeName(s: ReturnType<typeof probeMos>['state'], zh: boolean): "截止" | "Cutoff" | "饱和区" | "Saturation" | "线性区" | "Linear" | "Pinch-off" | "刚好夹断";
 export declare const mostube: import("./definitions.js").LessonLab;
 //# sourceMappingURL=silicon-mostube.d.ts.map

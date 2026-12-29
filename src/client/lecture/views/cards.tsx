@@ -41,6 +41,9 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
   )
 }
 
+/** 四个汉字或者八个字母以内的格子不折行，不然「谓语」会竖着排。 */
+const briefly = (text: string): '' | undefined => ([...text].reduce((wide, one) => wide + (one > '\u2e7f' ? 2 : 1), 0) <= 8 ? '' : undefined)
+
 export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   const { spots } = useText()
   const { rows, style = 'table', label } = item.action
@@ -62,11 +65,11 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   return (
     <figure className="dt2-wb-table" data-style={style}>
       <table>
-        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" {...spot(`h${i}`, spots.head(text))}>{cell(text)}</th>)}</tr></thead>}
+        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text)} {...spot(`h${i}`, spots.head(text))}>{cell(text)}</th>)}</tr></thead>}
         <tbody>
           {cells.slice(head).map((row, r) => (
             <tr key={r} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
-              {row.map((text, c) => <td key={c} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
+              {row.map((text, c) => <td key={c} data-brief={briefly(text)} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
             </tr>
           ))}
         </tbody>

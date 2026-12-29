@@ -49,7 +49,7 @@ export function RecallTeaser({ openable }: { readonly openable: Openable }): Rea
 /** 换过顺序的题，答完才有对错。 */
 function itemOf({ card, order, chosen, reply }: Entry): QuizItem {
   const options = order.map((from) => card.options[from] ?? '')
-  const base = {question:card.question, options, ...((reply?.circuit ?? card.circuit) && {circuit:reply?.circuit ?? card.circuit})}
+  const base = {question:card.question, options, lab:reply?.lab ?? card.lab, ...((reply?.circuit ?? card.circuit) && {circuit:reply?.circuit ?? card.circuit})}
   return chosen === undefined || !reply ? base : { ...base, chosen, right: order.indexOf(reply.right), why: reply.why, ...(reply.astray ? { astray: true } : {}) }
 }
 

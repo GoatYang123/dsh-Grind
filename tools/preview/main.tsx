@@ -47,10 +47,10 @@ const INSIDE: Record<string, string> = { 's-1': 'course-lesson', [SESSION]: 'tea
 let current: string = SESSION
 let snapshot = { key: current }
 const watching = new Set<() => void>()
-/** 一整节写好的课，从头放。`at=段:步` 直接停在那一步。 */
+/** 一整节写好的课，从头放。`at=段:步` 直接停在那一步。里面的题平常都当作跳过了，加 `unanswered` 就停下来等人答。 */
 async function lessonFile(): Promise<LectureView> {
   const { topic, parts } = await (await fetch(`/lessons/${query.get('lesson') ?? ''}.json`)).json() as { topic: string; parts: Pick<Segment, 'kind' | 'title' | 'steps' | 'last'>[] }
-  const segments = parts.map((part, i): Segment => ({ v: 1, id: `seg-${i + 1}`, sessionId: SESSION, seq: i + 1, createdAt: new Date().toISOString(), ...part, ...(part.steps.some(({ do: action }) => action?.type === 'ask') ? { reply: null, repliedAfter: 1 } : {}) }))
+  const segments = parts.map((part, i): Segment => ({ v: 1, id: `seg-${i + 1}`, sessionId: SESSION, seq: i + 1, createdAt: new Date().toISOString(), ...part, ...(!query.has('unanswered') && part.steps.some(({ do: action }) => action?.type === 'ask') ? { reply: null, repliedAfter: 1 } : {}) }))
   const [part, step] = (query.get('at') ?? '').split(':').map(Number)
   return { lecture: { ...lecture('ready').lecture, topic, ...(part ? { cursor: { segmentId: `seg-${part}`, step: step ?? 0 } } : {}) }, segments }
 }

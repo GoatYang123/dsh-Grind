@@ -62,7 +62,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
               {items.map((item, index) => (
                 <div key={index} className="dt2-place-item">
                   <p className="dt2-missed-q"><Words text={item.question} /></p>
-                  <QuestionFigure circuit={item.circuit} compact />
+                  <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
                   <Answers of={item} />
                   <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
                   <Astray of={item} />

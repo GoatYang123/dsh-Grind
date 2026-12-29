@@ -12,6 +12,7 @@ import { BOOK_PROTOCOL, EXAM_PROTOCOL, PAPER_PROTOCOL, TEXT_PROTOCOL, WEB_PROTOC
 import { demosFor } from '../lecture/demos.js'
 import { LECTURE_PROTOCOL } from '../lecture/protocol.js'
 import type { LectureStore } from '../lecture/store.js'
+import { voiceFor } from '../lecture/voice.js'
 import { COURSE_PROTOCOL } from './protocol.js'
 import { REVIEW_PROTOCOL } from './review-protocol.js'
 import type { CourseStore } from './store.js'
@@ -58,8 +59,8 @@ export function registerCoursePrompt(
     text: (assembly) => {
       const id = idOf(assembly)
       if (id === undefined) return ''
-      const { books = [], exam, kind: goal } = store.view(id)?.course ?? {}
-      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL].join('\n\n')
+      const { books = [], exam, kind: goal, locale } = store.view(id)?.course ?? {}
+      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, voiceFor(locale)].filter(Boolean).join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

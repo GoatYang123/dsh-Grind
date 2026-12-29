@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
+import { isWalk } from '../../model/course/gauge.js'
 import { lessonKey, splitKey, waysOf } from '../../model/course/types.js'
 import { pending } from '../../model/lecture/pending.js'
 import { registerBookHttp } from '../book/http.js'
@@ -91,6 +92,7 @@ export const courseRoute = ({ store, lectures, shelf }: Pick<CourseSide, 'store'
     return [course.topic, course.plan?.lessons.find(l => l.id === lessonId)?.unit]
   },
   points: (board) => { const { sessionId, lessonId } = splitKey(board); return store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId)?.points ?? [] },
+  planned: (board) => { const { sessionId, lessonId } = splitKey(board); const lesson = store.need(sessionId).course.plan?.lessons.find(({ id }) => id === lessonId); return lesson && !isWalk(lesson) ? lesson : undefined },
   pages: (sessionId, steps, onBoard) => pagesFor(shelf, sessionId, steps, onBoard),
   questions: (sessionId, steps, onBoard) => questionsFor(shelf, sessionId, steps, onBoard),
   clips: (sessionId, steps, onBoard) => clipsFor(shelf, sessionId, steps, onBoard),

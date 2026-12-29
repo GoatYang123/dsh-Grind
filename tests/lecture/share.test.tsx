@@ -98,7 +98,7 @@ describe('界面', () => {
     await act(async () => { root.render(<Stage api={sharedApi(lesson)} shared />) })
     await settle(20)
     expect(document.body.textContent).toContain('AI 导师讲的课')
-    await press('.dt2-hero-sound')
+    await press('.dt2-hero-sound [data-dt2-listen="mute"]')
     await press('[data-dt2-wb-act="play"]')
     expect(document.querySelector('[data-dt2-photo="ready"] img')!.getAttribute('src')).toBe(photo.src)
     expect(document.querySelector('.dt2-wb-photo small')!.textContent).toBe('Ann · CC0 · 出处')

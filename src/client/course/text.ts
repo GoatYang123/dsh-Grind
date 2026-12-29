@@ -79,7 +79,7 @@ const zh = {
   told: '你刚才说的', leftToTutor: '交给导师决定',
   stalled: '导师停下了，还没做完。原因一般写在对话里。', noAgent: '没能叫到导师。在对话里随便发一句话，再回来点「再叫一次」。', callAgain: '再叫一次导师', openChat: '看对话',
 
-  draftTitle: '导师给你排好了，看看行不行', draftHint: '哪里不合适直接改，也可以说一句让导师改。你点头了才开始。',
+  draftTitle: '导师给你排好了，看看行不行', draftHint: '看不出合不合适也没关系，照这个上就行，上着上着随时能改。想现在改，直接动手，或者跟导师说一句。',
   confirm: '就按这个上', edit: '自己改', editDone: '改好了', editCancel: '不改了', addLesson: '加一节', addTest: '加一次测试',
   askChange: '让导师改：比如「第 2 天没空」「少讲点历史」', askChangeSend: '改', changing: '导师正在改路线…', preparing: (no: number) => `正在备第 ${no} 节的开头。不用等，现在就能点开。`,
   more: {
@@ -143,7 +143,7 @@ const zh = {
   oneStep: (topic: string) => `可以先练「${topic}」。请导师带你走第一步，再换一道题自己试。也可以直接继续。`,
   oneStepAsk: (question: string, picked: string | undefined) => `「${question}」${picked === undefined ? '我还拿不准' : '我选了「' + picked + '」'}。请先用一个例子帮我检查第一步，再换个情境出一道同知识点的新题，等我自己答。`,
   tryOne: '在对话里练一道', askedOne: '已在对话里请导师带练',
-  explain: '让导师再讲讲', explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
+  explain: '听导师讲这道题', hearAsk: (question: string, right: string) => `小测里这题我答对了，想听你把它讲一遍：「${question}」答案是「${right}」。请从题目开始，一步一步讲怎么想到的。`, explainAsk: (question: string, chose: string, right: string) => `小测里这题我没答对，请再讲讲：「${question}」我选的是「${chose}」，正确答案是「${right}」。`,
   retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
 
   cardAsk: (count: number) => `出了 ${count} 道选择题，想先了解你的情况`, cardPlan: (count: number) => `排好了 ${count} 节课`, cardQuiz: (title: string, count: number) => `「${title}」的小测出好了，${count} 题`,
@@ -182,7 +182,7 @@ const en: CourseCopy = {
   told: 'What you said', leftToTutor: 'Left to the tutor',
   stalled: 'The tutor stopped before finishing. The chat usually says why.', noAgent: 'The tutor could not be reached. Send any message in the chat, then press “Call again”.', callAgain: 'Call again', openChat: 'Show chat',
 
-  draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Change anything yourself, or tell the tutor what to change. Nothing starts until you agree.',
+  draftTitle: 'Here is the plan. Does it work for you?', draftHint: 'Not sure it fits? Just start with it; you can change it any time along the way. To change it now, edit it yourself or tell the tutor.',
   confirm: 'Looks good, start', edit: 'Edit', editDone: 'Save', editCancel: 'Cancel', addLesson: 'Add a lesson', addTest: 'Add a test',
   askChange: 'Ask the tutor: “I’m busy on day 2”, “less history”', askChangeSend: 'Ask', changing: 'The tutor is changing the route…', preparing: (no: number) => `Preparing the start of lesson ${no}. No need to wait, you can open it now.`,
   more: {
@@ -246,7 +246,7 @@ const en: CourseCopy = {
   oneStep: topic => `Try “${topic}”. Work through the first step with the tutor, then try a new question yourself. You can also continue now.`,
   oneStepAsk: (question, picked) => `For “${question}” ${picked === undefined ? 'I was unsure' : 'I chose “' + picked + '”'}. Help me check the first step with an example, then give me a fresh question on this point in a different setting. Wait for my answer.`,
   tryOne: 'Try one in chat', askedOne: 'Asked the tutor in chat',
-  explain: 'Explain this again', explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,
+  explain: 'Hear the tutor explain this one', hearAsk: (question, right) => `I got this quiz question right and would like to hear it worked through: “${question}” The answer is “${right}”. Start from the question and show how one gets there, step by step.`, explainAsk: (question, chose, right) => `I missed this quiz question, please explain it again: “${question}” I chose “${chose}”; the correct answer is “${right}”.`,
   retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
 
   cardAsk: (count) => `Wrote ${plural(count, 'question')} about where you are`, cardPlan: (count) => `Planned ${plural(count, 'lesson')}`, cardQuiz: (title, count) => `Quiz for “${title}” is ready, ${plural(count, 'question')}`,

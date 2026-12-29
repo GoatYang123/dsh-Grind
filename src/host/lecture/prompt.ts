@@ -11,6 +11,7 @@ import type { Desk, Waits } from './desk.js'
 import type { AskEfforts } from './effort.js'
 import { LECTURE_PROTOCOL } from './protocol.js'
 import type { LectureStore } from './store.js'
+import { voiceFor } from './voice.js'
 
 declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap { 'whiteboard-lecture': { readonly kind: 'whiteboard-lecture' } }
@@ -25,7 +26,7 @@ export function registerPrompt(
   }
   const disposeSection = systemPrompt.section({
     name: 'whiteboard-lecture:protocol', order: 660, interpolate: false,
-    text: (assembly) => (viewOf(assembly) ? LECTURE_PROTOCOL : ''),
+    text: (assembly) => { const view = viewOf(assembly); return view ? [LECTURE_PROTOCOL, voiceFor(view.lecture.locale)].filter(Boolean).join('\n\n') : '' },
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,

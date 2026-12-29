@@ -103,7 +103,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
     // 学习者下课后要从知识点跳回讲它的那一段。没标的，他就不知道去哪找
     const taught = new Set([...covers, ...lessons.flatMap(({ covers: own = [] }) => own)])
     const left = points.flatMap((point, i) => (taught.has(i + 1) ? [] : [`${i + 1}) ${point}`]))
-    if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part already taught one, recap it here in a line or two and add its number; never add the number of something no part explains`)
+    if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part already taught one, only add its number here, without going over it again; never add the number of something no part explains`)
   }
   if (first && wonder.length === 0) tell(0, 'the first part needs "wonder": 2 or 3 short questions a newcomer would have right now, in the learner\'s own words; one of them asks what this is good for')
   if (first && OPENERS.test(steps[0]!.say.trim())) tell(1, `do not announce the lesson. ${walks ? 'Open with the situation itself: what is going on and what has to be done' : 'Lead up to it: say what one wants to settle here, and why what they have so far does not settle it'}`)

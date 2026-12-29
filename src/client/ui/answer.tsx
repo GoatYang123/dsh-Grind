@@ -10,9 +10,11 @@ export function Choice({ index, chosen = false, disabled, onPick, children, ...d
 }): ReactNode {
   // 没说对错的（摸底可以选好几个）选中就打勾；判过对错的，勾只给对的那一项。勾和叉占了字母的位置，字母挪到右边：解析里会提到它
   const mark = data['data-mark']
+  // 鼠标停着没动，题目自己出来压在它下面，不算指着这一项
+  const [near, setNear] = useState(false)
   const icon = mark === 'right' ? 'check' : mark === 'wrong' ? 'close' : chosen && mark === undefined ? 'check' : undefined
   return (
-    <button type="button" className="dt2-choice" aria-pressed={chosen} disabled={disabled} onClick={onPick} {...data} data-letter={mark !== undefined && icon ? String.fromCharCode(65 + index) : undefined}>
+    <button type="button" className="dt2-choice" aria-pressed={chosen} disabled={disabled} onClick={onPick} onPointerMove={({ movementX, movementY }) => { if (movementX || movementY) setNear(true) }} onPointerLeave={() => setNear(false)} {...data} data-near={near ? '' : undefined} data-letter={mark !== undefined && icon ? String.fromCharCode(65 + index) : undefined}>
       <span className="dt2-choice-key" aria-hidden="true">{icon ? <Icon name={icon} size={16} /> : String.fromCharCode(65 + index)}</span>
       <span>{children}</span>
     </button>

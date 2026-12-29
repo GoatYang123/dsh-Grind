@@ -7,6 +7,8 @@
  * - 新词（`word`）只能贴在图上已经有的一样东西旁边，还要带一句大白话。
  */
 import { textWidth } from './layout.js'
+import { opened, solidNeeds } from './solid.js'
+import type { Solid } from './solid.js'
 import { THINGS } from './things.js'
 import type { Thing } from './things.js'
 
@@ -29,7 +31,7 @@ export type Side = (typeof SIDES)[number]
 
 export interface ScenePart {
   id: string
-  is: 'thing' | 'box' | 'block' | 'shape' | 'line' | 'text' | 'word'
+  is: 'thing' | 'box' | 'block' | 'shape' | 'solid' | 'line' | 'dot' | 'text' | 'word'
   /** 正中间在哪。`line` 是从哪里开始。 */
   x?: number | undefined
   y?: number | undefined
@@ -62,6 +64,15 @@ export interface ScenePart {
   /** 说明和新词贴着哪样东西、贴在哪一边。不写哪一边就由程序挑空着的。 */
   by?: string | undefined
   side?: Side | undefined
+  /** 立体图形：哪一种，长、宽（往后）、高各多少份，顶点叫什么、标不标。`r` 是整个图的一半大。怎么拆成棱和顶点见 `solid.ts`。 */
+  solid?: Solid | undefined
+  size?: number[] | undefined
+  names?: string[] | undefined
+  letters?: boolean | undefined
+  /** 点落在 `from` 到 `to` 的几成处，不写就是中点。 */
+  at?: number | undefined
+  /** 从哪个立体图形上拆出来的。导师不写，程序填。 */
+  of?: string | undefined
 }
 export interface SceneAction { type: 'scene'; id: string; parts: ScenePart[]; label?: string | undefined }
 export interface SceneChange { id: string; x?: number | undefined; y?: number | undefined; text?: string | undefined; note?: string | undefined; look?: Look | undefined; tone?: Tone | undefined; r?: number | undefined }
@@ -79,11 +90,23 @@ const fan = (first: number, count: number): number[] => Array.from({ length: cou
 const close = (a: Vec, b: Vec): boolean => Math.hypot(a.x - b.x, a.y - b.y) < NEAR
 
 export type Places = ReadonlyMap<string, Placed>
+/** 一个点在哪，字母写在它的哪一边（`hands` 里那个方向）。落在一条棱上的，字母写在棱的外侧。 */
+function dotAt({ from, to, at = 0.5, turn, x = FRAME.w / 2, y = FRAME.h / 2 }: ScenePart, parts: readonly ScenePart[], known: Places): Placed {
+  const [a, b] = [from, to].map((id) => (id === undefined ? undefined : known.get(id)))
+  if (!a || !b) return { x, y, hands: [turn ?? -45] }
+  const spot = { x: a.x + (b.x - a.x) * at, y: a.y + (b.y - a.y) * at }
+  const body = parts.find(({ id }) => id === from)?.of
+  const middle = (body === undefined ? undefined : known.get(body)) ?? { x: spot.x, y: spot.y + 1 }
+  const along = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+  const far = (way: number): number => { const { x: px, y: py } = reach(spot, way, 1); return Math.hypot(px - middle.x, py - middle.y) }
+  return { ...spot, hands: [turn ?? (far(along + 90) > far(along - 90) ? along + 90 : along - 90)] }
+}
 /** 每样东西摆在哪。拉着手的小零件，跟着它拉住的那块走。 */
 export function placesOf(parts: readonly ScenePart[]): Places {
   const out = new Map<string, Placed>()
   for (const part of parts) {
     if (part.is === 'line' || part.by !== undefined) continue
+    if (part.is === 'dot') { out.set(part.id, dotAt(part, parts, out)); continue }
     const count = part.is === 'block' ? part.hands ?? 3 : 0
     const host = part.on === undefined ? undefined : out.get(part.on)
     if (host) {
@@ -132,8 +155,16 @@ const wraps = ({ is, x, y, r }: ScenePart): boolean => is === 'shape' && x === u
 
 /** 画过这一步以后，图上有哪些东西。拿掉的不留。 */
 export function grown(parts: readonly ScenePart[], { add = [], change = [], spread: rounds = 0, clear = false }: Pick<GrowAction, 'add' | 'change' | 'spread' | 'clear'>): ScenePart[] {
+  // 对整个立体做的，它的棱和顶点跟着变；看不见的棱还是虚线
+  const passed = (part: ScenePart): Partial<ScenePart> | undefined => {
+    const whole = part.of === undefined ? undefined : change.findLast(({ id }) => id === part.of)
+    const body = whole && parts.find(({ id }) => id === part.of)
+    if (!whole || !body) return undefined
+    const shift = (own: number | undefined, to: number | undefined, was: number | undefined): number | undefined => (own === undefined || to === undefined ? undefined : own + to - (was ?? 0))
+    return { tone: whole.tone, look: part.look === 'ghost' && whole.look !== 'gone' ? undefined : whole.look, x: shift(part.x, whole.x, body.x), y: shift(part.y, whole.y, body.y) }
+  }
   const changed = parts.map((part) => {
-    const next = change.findLast(({ id }) => id === part.id) ?? (clear ? { look: 'gone' as const } : undefined)
+    const next = change.findLast(({ id }) => id === part.id) ?? passed(part) ?? (clear ? { look: 'gone' as const } : undefined)
     return next ? { ...part, ...Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)) } : part
   })
   const gone = new Set(changed.filter(({ look }) => look === 'gone').map(({ id }) => id))
@@ -141,7 +172,7 @@ export function grown(parts: readonly ScenePart[], { add = [], change = [], spre
   const places = gone.size > 0 ? placesOf(changed) : undefined
   const kept = changed.filter(({ id, from, to, by }) => !gone.has(id) && ![from, to, by].some((ref) => ref !== undefined && gone.has(ref)))
     .map((part) => { const at = part.on !== undefined && gone.has(part.on) ? places?.get(part.id) : undefined; return at ? { ...part, on: undefined, hand: undefined, x: at.x, y: at.y, turn: at.hands[0] } : part })
-  const all = spread([...kept, ...add], rounds)
+  const all = spread([...kept, ...add.flatMap(opened)], rounds)
   return all.some(({ is }) => is === 'block') ? all.map((part) => (wraps(part) ? wrapped(part, all) : part)) : all
 }
 
@@ -182,14 +213,15 @@ export function sizeOf(part: ScenePart): { readonly w: number; readonly h: numbe
   if (part.is === 'thing') return { w: Math.max(THING_PX.w, w), h: THING_PX.h + (h ? h + 4 : 0) }
   if (part.is === 'box') return { w: Math.max(46, w + 28), h: Math.max(38, h + 18) }
   if (part.is === 'block') return { w: BLOCK_R * 2 * PX, h: BLOCK_R * 2 * PX }
-  if (part.is === 'shape') return { w: (part.r ?? 10) * 2 * PX, h: (part.r ?? 10) * 2 * PX }
+  if (part.is === 'dot') return { w: 24, h: 24 }
+  if (part.is === 'shape' || part.is === 'solid') return { w: (part.r ?? 10) * 2 * PX, h: (part.r ?? 10) * 2 * PX }
   return { w: w + (part.is === 'word' ? 20 : 4), h: h + (part.is === 'word' ? 12 : 2) }
 }
 /** `px`：画布的一格是几个像素。 */
 export function rectOf(part: ScenePart, at: Vec, px = PX): Rect {
   const { w, h } = sizeOf(part)
   // 小零件和图形跟着画布缩放，字不跟
-  const by = part.is === 'block' || part.is === 'shape' ? PX : px
+  const by = part.is === 'block' || part.is === 'shape' || part.is === 'solid' ? PX : px
   return { x: at.x - w / by / 2, y: at.y - h / by / 2, w: w / by, h: h / by }
 }
 const cross = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
@@ -202,7 +234,7 @@ export function tagsOf(parts: readonly ScenePart[], places: Places = placesOf(pa
   for (const part of parts) {
     const host = part.by === undefined ? undefined : parts.find(({ id }) => id === part.by)
     const at = host && places.get(host.id)
-    if (!host || !at) { const own = places.get(part.id); if (own && part.is !== 'shape') taken.push(rectOf(part, own, px)); continue }
+    if (!host || !at) { const own = places.get(part.id); if (own && part.is !== 'shape' && part.is !== 'solid') taken.push(rectOf(part, own, px)); continue }
     const [box, own] = [rectOf(host, at, px), rectOf(part, { x: 0, y: 0 }, px)]
     const gap = part.is === 'word' ? 3.2 : 1.6
     const spots: Record<Side, Vec> = {
@@ -222,7 +254,8 @@ export function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Pla
   const pick = (id: string | undefined, x: number | undefined, y: number | undefined): { at: Vec; rect?: Rect } | undefined => {
     if (id === undefined) return x === undefined || y === undefined ? undefined : { at: { x, y } }
     const [host, at] = [parts.find((one) => one.id === id), places.get(id)]
-    return host && at && { at, rect: rectOf(host, at, px) }
+    // 连着一个点的，一直画到那个点上
+    return host && at && (host.is === 'dot' ? { at } : { at, rect: rectOf(host, at, px) })
   }
   const [a, b] = [pick(part.from, part.x, part.y), pick(part.to, part.x2, part.y2)]
   if (!a || !b) return undefined
@@ -241,7 +274,7 @@ export function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readon
   const long = Math.hypot(b.x - a.x, b.y - a.y) || 1
   const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long]
   const covers = Math.abs(ux) * own.w + Math.abs(uy) * own.h > long * 0.8
-  const taken = parts.flatMap((part) => { const at = places.get(part.id); return at && (part.is === 'box' || part.is === 'thing' || part.is === 'text' || part.is === 'word') ? [rectOf(part, at, px)] : [] })
+  const taken = parts.flatMap((part) => { const at = places.get(part.id); return at && (part.is === 'box' || part.is === 'thing' || part.is === 'text' || part.is === 'word' || part.is === 'dot') ? [rectOf(part, at, px)] : [] })
   const away = (Math.abs(uy) * own.w + Math.abs(ux) * own.h) / 2 + 0.8
   const spots = [0.5, 0.4, 0.6, 0.3, 0.7].flatMap((t) => [0, -away, away].map((off, i) => ({ x: a.x + (b.x - a.x) * t + uy * off, y: a.y + (b.y - a.y) * t - ux * off, extra: Math.abs(t - 0.5) * 8 + (i === 0 ? (covers ? 40 : 0) : 6) })))
   const cost = ({ x, y, extra }: Vec & { extra: number }): number => { const rect = { x: x - own.w / 2, y: y - own.h / 2, w: own.w, h: own.h }; return extra + taken.reduce((sum, one) => sum + cross(one, rect), 0) * 4 + outside(rect) * 4 }
@@ -272,6 +305,8 @@ const NEEDS: Readonly<Record<ScenePart['is'], (part: ScenePart) => string | null
   block: ({ on, x, y }) => (on === undefined && (x === undefined || y === undefined) ? 'the first block needs x and y; later ones hold "on" a hand of another block' : null),
   shape: ({ x, y, r, sides }) => ([x, y, r].some((one) => one === undefined) && [x, y, r].some((one) => one !== undefined) ? 'a shape needs x, y and r, or none of them to wrap all the blocks' : sides !== undefined && sides < 3 ? 'sides must be at least 3; leave it out for a circle' : null),
   line: ({ from, to, x, y, x2, y2 }) => ((from === undefined && (x === undefined || y === undefined)) || (to === undefined && (x2 === undefined || y2 === undefined)) ? 'a line needs from and to (ids), or x, y, x2 and y2' : null),
+  solid: solidNeeds,
+  dot: ({ text, x, y, from, to }) => (!text ? 'a dot needs text, the letter it goes by' : (x === undefined || y === undefined) && (from === undefined || to === undefined) ? 'a dot needs x and y, or from and to (ids of two points) with "at" between 0 and 1' : null),
   text: ({ text, by, x, y }) => (!text ? 'text has nothing to write' : by === undefined && (x === undefined || y === undefined) ? 'needs "by" (the id it belongs to) or x and y' : null),
   word: ({ text, note, by }) => (by === undefined ? 'a new word must sit "by" the thing it names; show that thing first' : !text || !note ? 'a new word needs text (the word) and note (one plain sentence for it)' : null),
 }
@@ -293,8 +328,9 @@ export function checkGrow(before: readonly ScenePart[], action: Pick<GrowAction,
     else if (need !== null) issues.push(`part "${part.id}": ${need}`)
     else if (refs.some((ref) => !known.has(ref))) issues.push(`part "${part.id}" refers to "${refs.find((ref) => !known.has(ref))}", which is not in the scene yet`)
     else if (part.on !== undefined && !freeHands(now).some(({ id, hand }) => id === part.on && hand === (part.hand ?? 1))) issues.push(`part "${part.id}": hand ${part.hand ?? 1} of "${part.on}" is taken or does not exist; free hands: ${freeHands(now).map(({ id, hand }) => `${id}:${hand}`).join(', ') || 'none'}`)
-    ids.add(part.id)
-    now = [...now, part]
+    const made = need === null ? opened(part) : [part]
+    for (const { id } of made) ids.add(id)
+    now = [...now, ...made]
   }
   if (issues.length > 0) return issues
   if (action.spread && !now.some(({ is }) => is === 'block')) issues.push('spread needs at least one block with free hands')
@@ -308,12 +344,12 @@ function clashes(parts: readonly ScenePart[], fresh: ReadonlySet<string>): strin
   const tags = tagsOf(parts, places)
   const seen = parts.flatMap((part) => {
     const at = tags.get(part.id) ?? places.get(part.id)
-    return at && part.is !== 'line' && part.is !== 'shape' ? [{ id: part.id, is: part.is, rect: rectOf(part, at) }] : []
+    return at && part.is !== 'line' && part.is !== 'shape' && part.is !== 'solid' ? [{ id: part.id, is: part.is, isNew: fresh.has(part.id) || (part.of !== undefined && fresh.has(part.of)), rect: rectOf(part, at) }] : []
   })
   for (const [i, a] of seen.entries()) {
-    if (fresh.has(a.id) && a.is !== 'block' && outside(a.rect) > a.rect.w * a.rect.h * 0.04) issues.push(`"${a.id}" sticks out of the picture; keep it inside 100 × 70 (it needs about ${Math.ceil(a.rect.w)} × ${Math.ceil(a.rect.h)})`)
+    if (a.isNew && a.is !== 'block' && outside(a.rect) > a.rect.w * a.rect.h * 0.04) issues.push(`"${a.id}" sticks out of the picture; keep it inside 100 × 70 (it needs about ${Math.ceil(a.rect.w)} × ${Math.ceil(a.rect.h)})`)
     for (const b of seen.slice(i + 1)) {
-      if ((!fresh.has(a.id) && !fresh.has(b.id)) || (a.is === 'block' && b.is === 'block')) continue
+      if ((!a.isNew && !b.isNew) || (a.is === b.is && (a.is === 'block' || a.is === 'dot'))) continue
       if (cross(a.rect, b.rect) > Math.min(a.rect.w * a.rect.h, b.rect.w * b.rect.h) * 0.12) issues.push(`"${a.id}" and "${b.id}" overlap; move one of them`)
     }
   }

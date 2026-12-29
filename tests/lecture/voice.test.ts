@@ -89,7 +89,8 @@ describe('系统语音', () => {
     spoken[0]!.onstart!()
     vi.advanceTimersByTime(30_000)
     spoken[0]!.onend!(); spoken[0]!.onerror!(); spoken[0]!.onstart!()
-    expect([events, spoken.length]).toEqual([['start', 'fail'], 1])
+    // 说自己开口了，却一个字都没报过：没真的出声，字幕不跟着走
+    expect([events, spoken.length]).toEqual([['fail'], 1])
   })
   it('正常推进的慢读、停止和重复边界不会误报或让等待无限延长', async () => {
     vi.useFakeTimers()
@@ -103,8 +104,8 @@ describe('系统语音', () => {
     expect(a.events.at(-1)).toBe('end')
     const b = log()
     const stop = voice.speak('停下。', b.options)
-    spoken[1]!.onstart!(); stop(); vi.advanceTimersByTime(100_000)
-    expect(b.events).toEqual(['start'])
+    spoken[1]!.onstart!(); spoken[1]!.onboundary!({ charIndex: 0 }); stop(); vi.advanceTimersByTime(100_000)
+    expect(b.events).toEqual(['start', 'at0'])
     const c = log()
     voice.speak('重复。', c.options)
     spoken[2]!.onstart!()

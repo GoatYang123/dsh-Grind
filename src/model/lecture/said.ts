@@ -6,7 +6,7 @@
 import { struck } from '../text.js'
 import { CAPPED, readTex } from './aloud.js'
 import { casesOf, tellCases } from './cases.js'
-import { mathWords, plainWords, UNITS } from './numbers.js'
+import { mathWords, plainWords, ratioWords, UNITS } from './numbers.js'
 import { withSymbols } from './symbols.js'
 import { sentencesOf } from './timing.js'
 
@@ -65,7 +65,7 @@ function spokenOf(say: string, zh: boolean, whole = say, formula = (read: string
   const spoken = written.replace(MATH, (all, tex: string, at: number) => { const read = formula(readTex(tex, zh)); return ` ${zh ? mathWords(read, written.slice(at + all.length), binary) : read} ` }).replace(CAPPED, (one) => ` ${formula(readTex(one, zh))} `)
     .replace(/ {2,}/g, ' ').replace(/ (?=[，。！？；：、,.!?;:）」])|(?<=[，。！？；：、（「]) |(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '').replace(SPELLED, '，').trim()
   const plain = spoken.replace(FACES, '')
-  return quiet(zh ? plainWords(slashless(plain), binary) : plain, zh, CODE.test(say))
+  return quiet(zh ? plainWords(slashless(plain), binary) : ratioWords(plain, zh), zh, CODE.test(say))
 }
 
 /** 念出来是什么。`whole`：这句话所在的整步。`around`：这一段导师说的话，听得出 `pp` 是不是在说基因型。 */

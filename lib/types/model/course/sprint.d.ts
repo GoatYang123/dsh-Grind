@@ -1,11 +1,3 @@
-/**
- * 复习有两种，开头第一句就问是哪一种。
- *
- * - 普通复习：时间够，每一块都带着过一遍。
- * - 速通复习：时间不够。先问一共有几小时，再按分数排先后，装不下的先放下；没学过的人也能走。
- *
- * 两种讲起来一样，都是带着过，差的只是「过哪几块、谁先谁后」。装得下哪几块在 `gauge.ts` 的 `placed`。
- */
 import type { Locale } from '../schema.js';
 import type { Course } from './types.js';
 interface Asked {

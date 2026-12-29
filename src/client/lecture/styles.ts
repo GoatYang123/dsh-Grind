@@ -16,7 +16,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES
 .dt2-wb-notice { position: absolute; z-index: 3; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 16px; border-radius: 12px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); font-size: 13px; }
 
 /* 准备开讲时填的表 */
-.dt2-hero-sound { margin-top: 12px; }
+.dt2-hero-sound { display: grid; justify-items: center; gap: 8px; margin-top: 12px; } .dt2-hero-sound > small { max-width: 30em; color: var(--dt2-muted); font-size: 13px; line-height: 1.6; text-align: center; text-wrap: balance; }
 .dt2-wb-start { width: min(460px, 100%); display: flex; flex-direction: column; gap: 14px; margin-top: 22px; text-align: left; }
 .dt2-wb-start .dt2-btn { align-self: center; margin-top: 8px; }
 .dt2-wb-field { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
@@ -30,7 +30,7 @@ export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES
 
 .dt2-wb-board-wrap { position: relative; flex: 1 1 0; min-height: 0; }
 .dt2-wb-board { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background-image: radial-gradient(var(--dt2-dot) 1.2px, transparent 1.4px); background-size: 24px 24px; background-attachment: local; }
-.dt2-wb-sheet { max-width: 1184px; margin: 0 auto; padding: 32px 36px 52vh; }
+/* 按字号算宽：屏幕越宽，左右两栏越宽，一行还是读得过来的那么多字 */ .dt2-wb-sheet { max-width: 96em; margin: 0 auto; padding: 32px 36px 52vh; }
 .dt2-wb-float { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 42px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
 .dt2-wb-float > * { pointer-events: auto; }
 .dt2-wb-float > .dt2-wb-notice { position: static; transform: none; }
@@ -319,7 +319,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-pop { position: absolute; right: 0; bottom: calc(100% + 12px); width: 280px; max-height: max(220px, calc(100vh - 210px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 16px; border-radius: 20px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); display: flex; flex-direction: column; gap: 14px; transform-origin: calc(100% - 17px) 100%; animation: dt2-pop-in 180ms var(--dt2-out); }
 @keyframes dt2-pop-in { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: none; } }
 .dt2-wb-pop-row { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
-.dt2-wb-pop .dt2-seg { width: 100%; } .dt2-wb-pop:has(.dt2-ways) { width: 340px; max-width: calc(100vw - 32px); }
+.dt2-wb-pop .dt2-seg { width: 100%; } .dt2-wb-pop .dt2-seg[data-of="3"] .dt2-seg-item { min-width: 0; padding: 0 5px; gap: 4px; } .dt2-wb-pop:has(.dt2-ways) { width: 340px; max-width: calc(100vw - 32px); }
 .dt2-wb-voice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .dt2-wb-pop-row > small { font-size: 12px; line-height: 1.5; }
 .dt2-hero-voice { width: min(340px, 100%); padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); text-align: left; }
 .dt2-wb-rates { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }

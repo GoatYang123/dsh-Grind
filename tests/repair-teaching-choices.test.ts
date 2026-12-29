@@ -117,7 +117,8 @@ describe('01-011、F5、R5、Z06　三选项题跳过', () => {
     expect(question.owed).not.toBe(true)
     const actual = question.steps.at(-1)?.do as AskAction
     expect(actual.answer).toBe('8 bit')
-    expect(actual.replies).toEqual(count === 2 ? undefined : action.replies)
+    // 选项打乱过，备答要跟着自己的选项走，给跳过的那句还在最后
+    expect(actual.replies).toEqual(count === 2 ? undefined : [...actual.options!.map(one => action.replies[bytes.options!.indexOf(one)]!), ...action.replies.slice(bytes.options!.length)])
     const spoken = segments.find(s => s.instant)?.steps.map(s => s.say).join('')
     if (count === 2) expect(spoken).toBeUndefined()
     else expect(spoken).toBe(count === 3 ? '这道题的答案是8 bit。每个字节含八个比特。' : bytes.replies![3])

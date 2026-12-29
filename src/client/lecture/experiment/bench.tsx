@@ -40,6 +40,7 @@ export interface ExperimentProps {
   moving?: boolean
   frozen?: boolean
   onPause?: () => void
+  restoreLabel?: string
   autoplay?: boolean
   prompt?: string
   focus?: string | undefined
@@ -59,7 +60,7 @@ const clamp = (n: number, max: number): number => Math.min(max, Math.max(0, n))
 const withUnits = (line: string): ReactNode => line.split(/([-+−]?\d+(?:\.\d+)? (?:kg\/m³|m\/s²|m\/s|km\/s|N\/C|N·m|kg·m\/s|cm|°C|Hz|kg|km|kPa|mWb|mV|mA|eV|mT|nm|ms|min|m|g|L|s|N|J|V|K)(?![A-Za-z]))/g)
   .map((text, i) => i % 2 ? <span className="dt2-lab-number" key={i}>{text}</span> : text)
 
-export function Bench({ Scene, study, primary, previous, observation, hint: handleHint, stopsFor, conditions, legacyTime, steppingWave, name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, autoplay, prompt, focus: topic, comparison }: Kit): ReactNode {
+export function Bench({ Scene, study, primary, previous, observation, hint: handleHint, stopsFor, conditions, legacyTime, steppingWave, name, spec, initial, zh, clock, inView = false, following = false, frozen = false, moving = false, onPause, restoreLabel, autoplay, prompt, focus: topic, comparison }: Kit): ReactNode {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const [saved, preserve] = useState<Params>()
   const hold = useRef<Trial | null>(null)
@@ -86,7 +87,9 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const timeFor = (end: number) => pair && spec.sharedEnd ? t : spec.loop && t > end && end > 0 ? t % end : Math.min(t, end)
   const now = timeFor(localEnd)
   const { metrics, formula, note, issue } = spec.sample(p, now, zh)
-  const title = zh ? spec.title : spec.en
+  // 题干已交代所求，课名可能直接点出「限幅」或「冒险」。盲答时只给原始条件。
+  const question = comparing?.marker.choice && locked
+  const title = question ? zh ? '题图' : 'Question diagram' : zh ? spec.title : spec.en
   const stops = stopsFor(name, p, localEnd)
   // 公共进度条不是 B 组的单组时钟。短组的读数、图面、回看、圈问都使用该组实际采样时刻。
   const frameText = (setup: Params, time: number, end: number) => study?.frame?.(setup, time, zh)
@@ -185,7 +188,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
     const end = extent(next)
     change({ p: next, t: t === duration ? end : Math.min(t, end), running })
   }} />
-  const restore = !exploring ? (zh ? '自己试试' : 'Try it') : onPause ? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')
+  const restore = !exploring ? (zh ? '自己试试' : 'Try it') : onPause ? restoreLabel ?? (zh ? '回到板书' : 'Restore lesson') : (zh ? '重置' : 'Reset')
   const playLabel = running || moving ? (zh ? '暂停' : 'Pause') : t >= duration ? (zh ? '重播' : 'Replay') : (zh ? '播放' : 'Play')
   const view = following ? null : drawer
   const feedback = issue ?? (stepping ? (zh ? '看蓝箭头往右移。红绳结也往右走了吗？' : 'The blue arrow moves right. Does the knot follow it?')
@@ -277,14 +280,14 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   return <section className="dt2-lab" data-model={name} aria-label={title} data-following={following || undefined}
     data-quiet={study?.oneReading && !exploring || undefined} data-prediction={comparing?.marker.phase} data-lesson={onPause ? (exploring ? 'try' : 'watch') : undefined}
     onKeyDown={(e) => { if (e.key === 'Escape' && view) { e.stopPropagation(); open(null) } }}>
-    <header>
+    {!question && <header>
       <div {...spot('lab-title', title)}><strong>{title}</strong>{zh && <small lang="en">{spec.en}</small>}</div>
       {!locked && <button type="button" className="dt2-btn dt2-btn-quiet" aria-label={restore} title={restore} disabled={frozen || (exploring && !trial && !slow)}
         onClick={() => {
           if (!exploring) { stop(t); return }
           setOwn(null); preserve(undefined); setSlow(false); open(null); touch(false); choose(primary)
         }}><Icon name={exploring ? 'refresh' : 'hand'} size={17} /><span>{restore}</span></button>}
-    </header>
+    </header>}
     {comparing && <div className="dt2-lab-givens">{withUnits(given)}</div>}
     {pair && !stacked && <div className="dt2-lab-pair-key" data-overlay={study?.overlay}>
       {twin ? <>{groupLabel(pair,'A')}{groupLabel(p,'B')}</> : <>

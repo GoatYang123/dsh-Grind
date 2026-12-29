@@ -536,14 +536,14 @@ describe('白板的字体和字号', () => {
     // 平常的字还是照选好的字体
     expect(Array.from('1=N即½°').filter(covered)).toEqual([])
   })
-  const tune = <Tune player={{ setRate: () => {}, setMuted: () => {}, setVoice: () => {} } as never} view={{ rate: 1, pace: 'flow' } as never} sound locale="zh" onSound={() => {}} />
+  const tune = <Tune player={{ setRate: () => {}, setMuted: () => {}, setVoice: () => {} } as never} view={{ rate: 1, pace: 'flow' } as never} listen="sound" locale="zh" onListen={() => {}} />
   it('选了就记住，自己填的名字不会混进别的样式', async () => {
     const it = await render(tune)
     if (!it.querySelector('[data-dt2-size]')) await press($(it, 'button'))
     await press($(it, '[data-dt2-size="large"]'))
     const pick = $(it, '[data-dt2-font]') as HTMLSelectElement
     await act(async () => { pick.value = SYSTEM; pick.dispatchEvent(new Event('change', { bubbles: true })) })
-    expect(JSON.parse(localStorage.getItem('dsh-diagnostic-tutor:board')!)).toEqual({ font: SYSTEM, size: 'large', voice: '', trying: 'ask', sound: true, effort: '' })
+    expect(JSON.parse(localStorage.getItem('dsh-diagnostic-tutor:board')!)).toEqual({ font: SYSTEM, size: 'large', voice: '', trying: 'ask', sound: true, read: false, effort: '' })
     expect(familyOf(CMU)).toMatch(/^dt2-cmu, dt2-small, "Songti SC"/)
     expect(familyOf('x"; } body { color: red')).not.toMatch(/[;{}]/)
   })

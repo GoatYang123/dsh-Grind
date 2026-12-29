@@ -6,7 +6,7 @@
  * - 方案 B（退路）：右侧栏 tab 渲染同一块白板，对话留在宿主中栏。
  */
 import type { PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { StudyMode, StudyTopic } from '../../model/study.js'
@@ -26,6 +26,7 @@ import { useText } from '../text.js'
 import { Backdrop } from '../ui/glass.js'
 import { Steady } from '../ui/steady.js'
 import { TutorFace } from '../ui/tutor.js'
+import { Divider, useChatWidth } from './divider.js'
 
 export { EmbeddedConversation } from './embedded-chat.js'
 export const PANEL_ID = 'diagnostic-tutor-board'
@@ -95,6 +96,7 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
   const copy = useText()
   const study = useStudy()
   const { side } = study
+  const [chatWidth, setChatWidth] = useChatWidth()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useContainerWidth(rootRef)
   const narrow = width > 0 && width < NARROW_WIDTH_PX[mode]
@@ -119,7 +121,8 @@ function Workspace(props: MainPanelProps & { readonly topic: StudyTopic; readonl
       <SessionProvider session={window.hold() as never} empty={() => <p className="dt2-empty" data-dt2-empty="">{copy.noSession}</p>}>
         <div className="dt2-cols">
           <section className={column('board')} data-dt2-board-col="">{renderSlot(BOARD_SLOT, { variant: 'embedded' })}</section>
-          <aside className={column('chat')} data-dt2-chat-col="">
+          {chatShown && !narrow && <Divider whole={width} onWidth={setChatWidth} />}
+          <aside className={column('chat')} data-dt2-chat-col="" style={chatWidth === null ? undefined : { '--dt2-chat': `${chatWidth}px` } as CSSProperties}>
             <div className="dt2-chat-head">{copy.chatHeading}</div>
             {renderSlot(CHAT_SLOT, {})}
           </aside>

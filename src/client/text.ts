@@ -14,6 +14,7 @@ import type { HostLocaleService } from './host-types.js'
 const EN = {
   panelLabel: 'Learn',
   mirrorTabTitle: 'Tutor Board',
+  divider: 'Drag to resize the chat. Double-click to reset.',
   chatHeading: 'Tutor Chat',
   chatAsk: 'Ask your tutor…',
   noSession: 'Open or create a conversation to start learning.',
@@ -250,6 +251,7 @@ type CopyMap = { readonly [K in keyof typeof EN]: string }
 const ZH: CopyMap = {
   panelLabel: '学习',
   mirrorTabTitle: '导师白板',
+  divider: '左右拖，调对话的宽窄；双击还原',
   chatHeading: '导师对话',
   chatAsk: '有不懂的，直接问',
   noSession: '请先在左栏新建或打开一个对话，再开始学习。',

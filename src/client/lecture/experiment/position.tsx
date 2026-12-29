@@ -13,6 +13,8 @@ interface Axis {
   step: number
 }
 interface Marker {
+  /** 选择题也用预测首帧。答案写进题卡，图上不能让学生去拖一个不存在的手柄。 */
+  readonly choice?: boolean
   readonly phase: 'choose' | 'place' | 'run' | 'done'
   readonly value?: number | undefined
   readonly axis: Axis

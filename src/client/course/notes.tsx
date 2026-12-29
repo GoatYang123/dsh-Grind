@@ -145,11 +145,11 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
               </article>
             )}
             {lesson.pauses.map((pause) => <PauseCard key={`${pause.id}:${covered}`} pause={pause} cover={cover} onLook={() => { const target = lessonOf(lesson.id); if (target) lookAt(target, pause) }} />)}
-            {lesson.missed.map(({ circuit, question, answer, why, astray, options }, at) => (
+            {lesson.missed.map(({ circuit, lab, question, answer, why, astray, options }, at) => (
               <article key={`missed-${at}:${covered}`} className="dt2-slip" data-kind="missed">
                 <header><b>{copy.slips.missed}</b></header>
                 <p><Words text={question} /></p>
-                <QuestionFigure circuit={circuit} answered={cover === null} compact />
+                <QuestionFigure circuit={circuit} lab={lab} answered={cover === null} compact />
                 <p><strong>{cover === null ? <Line text={answer} /> : <Cloze label={cover}><Line text={answer} /></Cloze>}</strong></p>
                 {cover === null && <><p className="dt2-muted"><Line text={why} /></p><Astray of={{ astray, why, options }} /></>}
               </article>

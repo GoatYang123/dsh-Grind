@@ -9,6 +9,7 @@
  * - 导师请学习者先猜的图，先空着停下来；选了试试还是直接听，才开始讲这一步。
  * - 暂停以后再播、中途换语速或换声音，从停下的那个字接着讲，不从句首重来。
  * - 插话时记住停在哪一句；答完由学习者点一下，从那一句的开头接着讲，没问就回来的从停下的字接着讲。听回答时又插话，就一层层退回来。
+ * - 自己读的时候没有「正在讲」：一段的话和板书一次摆完，停在要他动手和一段末尾，点了才往下。
  * - 问题发出去以后才等回答，而且只认新来的那一份：还在打字时，别的回答到了也不抢话。
  */
 import { inviteOf } from '../../model/lecture/guess.js'
@@ -17,7 +18,7 @@ import { actionMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
-import { beatLines, breakpoint, BREATH_MS, cueOf, GAP_MS, GATE_MS, goesOn, repliedTo, restPhaseOf, saidIn, spokenOf, stoppedAt } from './playing.js'
+import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, saidIn, spokenOf, stoppedAt } from './playing.js'
 import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerLine, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
@@ -49,18 +50,17 @@ export class LecturePlayer {
   #flowing = false
   /** 学习者点了只重听的那一段，讲完就停。 */
   #only: string | undefined
+  /** 自己读。`#run`：这一次从哪一步摆起；`#reached`：讲到哪了，一次摆好几步的只报最后一步。 */
+  #reading = false; #run: string | undefined; #since: string | undefined; #reached: Cursor | undefined
 
   // 当前这一步的进度
   #sentences: PlayerLine[] = []
-  #sentence = 0
-  #sentenceMs = 0
-  #heard = 0
+  #sentence = 0; #sentenceMs = 0; #heard = 0
   /** 这一句从第几个字开的口，开口了没有。 */
   #from = 0; #spoke = false
   #speechDone = true
   #finished = true
-  #live = false
-  #drawing = false
+  #live = false; #drawing = false
   #waited = 0; #rest = 0
   #elapsed = Infinity
   #duration = 0
@@ -112,14 +112,7 @@ export class LecturePlayer {
     const { key: activeKey, step: was, segment: old } = this.#order[this.#active] ?? {}
     const shownKeys = new Set(this.#order.slice(0, this.#shown).map(({ key }) => key))
     if (first && cursor) shownKeys.add(`${cursor.segmentId}:0`)
-    for (const segment of segments) {
-      if (segment.kind !== 'answer' || segment.anchor !== undefined || this.#anchors.has(segment.id)) continue
-      // 插话的回答接在正在讲的那一步后面；还没开讲就先等等
-      const anchor = activeKey ?? (cursor && `${cursor.segmentId}:${cursor.step}`)
-      if (anchor === undefined) continue
-      this.#anchors.set(segment.id, anchor)
-      this.#hooks.onAnchor?.(segment.id, anchor)
-    }
+    for (const [id, anchor] of anchorsFor(segments, this.#anchors, activeKey ?? (cursor && `${cursor.segmentId}:${cursor.step}`))) { this.#anchors.set(id, anchor); this.#hooks.onAnchor?.(id, anchor) }
     this.#order = orderBeats(segments, this.#anchors, shownKeys)
     if (first && cursor) {
       const at = this.#order.findIndex(({ key }) => key === `${cursor.segmentId}:${cursor.step}`)
@@ -136,6 +129,8 @@ export class LecturePlayer {
     else if (/^(asking|playing|paused)$/.test(this.#phase) && was?.do?.type === 'ask' && old?.reply === undefined && this.#answered()) { this.#settle(this.#active); this.#sent = before; this.#phase = this.#restPhase() }
     else if (this.#phase === 'part-end' || this.#phase === 'done') this.#phase = this.#restPhase()
     if (/^(interrupted|paused|answered)$/.test(this.#phase) && repliedTo(this.#segments, this.#sent, this.#order[this.#shown])) this.#begin(this.#shown)
+    // 上次停在一段中间的，自己读就把这一段摆完
+    if (first && this.#reading && this.#phase === 'paused' && !this.#yours()) this.#next()
     this.#emit()
   }
 
@@ -150,6 +145,12 @@ export class LecturePlayer {
   setRate(rate: number): void {
     const from = this.#at(); this.#rate = rate
     if (this.#phase === 'playing' && !this.#speechDone) this.#say(this.#sentence, from)
+    this.#emit()
+  }
+
+  setReading(on: boolean): void {
+    if (this.#reading === on) return; this.#reading = on; this.#flowing = false
+    if (on && (this.#phase === 'playing' || this.#phase === 'paused') && !this.#yours()) { this.#hush(); this.#finish(true) }
     this.#emit()
   }
 
@@ -174,7 +175,7 @@ export class LecturePlayer {
     if (this.#active < 0 || this.#phase === 'interrupted') return
     this.#hush()
     // 回答已经听完了才又插话，就没有新的断点，直接回到上一个
-    if (this.#phase !== 'answered') this.#breaks.push(breakpoint(this.#order[this.#active], this.#sentence, this.#at(), this.#finished, this.#phase, this.#elapsed, this.#duration))
+    if (this.#phase !== 'answered') this.#breaks.push({ ...breakpoint(this.#order[this.#active], this.#sentence, this.#at(), this.#finished, this.#phase, this.#elapsed, this.#duration), since: this.#since })
     this.#elapsed = Infinity
     this.#flowing = false
     this.#phase = 'interrupted'
@@ -192,7 +193,7 @@ export class LecturePlayer {
     const index = at ? this.#order.findIndex(({ key }) => key === at.key) : -1
     if (!at || index < 0) { this.#next(); this.#emit(); return }
     if (at.phase === 'guessing') { this.#begin(index, true); this.#emit(); return }
-    this.#settle(index)
+    this.#settle(index); this.#since = at.since
     if (at.experiment) { this.#elapsed = at.experiment.elapsed; this.#duration = at.experiment.duration }
     if (at.finished) {
       this.#phase = at.phase === 'asking' ? 'asking' : this.#restPhase()
@@ -266,7 +267,7 @@ export class LecturePlayer {
     this.#hush()
     if (beat.part !== this.#only) this.#only = undefined
     this.#flowing = false
-    this.#active = index
+    this.#active = index; this.#run ??= beat.key
     this.#shown = keep ? Math.max(this.#shown, index + 1) : index + 1
     const invite = this.#inviteAt(index)
     if (invite !== undefined) this.#held = beat.key
@@ -279,7 +280,7 @@ export class LecturePlayer {
     this.#finished = false
     this.#phase = invite === undefined ? 'playing' : 'guessing'
     // 还没猜就不算讲到这一步：关掉再打开，会重新问
-    if (invite === undefined) this.#hooks.onCursor?.({ segmentId: beat.segment.id, step: beat.index }, this.#rate)
+    if (invite === undefined) this.#reached = { segmentId: beat.segment.id, step: beat.index }
     // 学生标完位置先看实验。-1 代表还没开讲，抵达那一帧才读差值和解释。
     this.#say(guess && beat.step.do?.type === 'physics' && this.#duration > 0 ? -1 : 0)
   }
@@ -310,6 +311,7 @@ export class LecturePlayer {
 
   #say(index: number, from = 0): void {
     this.#hush()
+    if (this.#reading && this.#phase === 'playing') { this.#finish(true); return }
     this.#sentence = index
     this.#sentenceMs = this.#heard = this.#from = 0
     this.#spoke = false
@@ -338,21 +340,16 @@ export class LecturePlayer {
     })
   }
 
-  /** 紧跟着要说的两句。停在提问或者一段末尾不接着讲的，后面那句不一定会说，就不备。 */
   #coming(index: number): string[] {
-    // 等人猜的时候，接下来说的是这一步自己的话
-    const waiting = this.#phase === 'guessing' ? this.#order[this.#active] : undefined
-    if (waiting?.step.do?.type === 'physics') return this.#sentences.slice(index + 1, index + 3).map(s => s.aloud)
-    const next = waiting ?? this.#order[this.#shown]
     const beat = this.#order[this.#active]
-    const flows = next !== undefined && (next.part === beat?.part || (this.#pace === 'flow' && this.#only === undefined && this.#breaks.length === 0 && (beat?.step.do?.type !== 'ask' || this.#answered())))
-    return [...this.#sentences.slice(index + 1), ...(flows ? linesOf((waiting ? undefined : this.#inviteAt(this.#shown)) ?? next.step.say, saidIn(next)) : [])].slice(0, 2).map(({ aloud }) => aloud)
+    const flows = this.#pace === 'flow' && this.#only === undefined && this.#breaks.length === 0 && (beat?.step.do?.type !== 'ask' || this.#answered())
+    return comingUp(this.#sentences.slice(index + 1), { waiting: this.#phase === 'guessing' ? beat : undefined, beat, next: this.#order[this.#shown], flows, invite: this.#inviteAt(this.#shown) })
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }
 
   #finish(forced: boolean): void {
-    const beat = this.#order[this.#active]
+    const beat = this.#order[this.#active], first = !this.#finished
     this.#elapsed = Infinity
     this.#finished = true
     this.#speechDone = true
@@ -361,14 +358,14 @@ export class LecturePlayer {
     if (beat.step.do?.type === 'ask' && !this.#answered()) this.#phase = 'asking'
     else if (this.#breaks.length > 0 && next?.segment.id !== beat.segment.id && !goesOn(next, this.#breaks.at(-1))) { this.#phase = 'answered'; if (beat.segment.more) this.asked() }
     else if (next?.part !== beat.part) { this.#phase = this.#restPhase(); this.#breathe() }
-    else if (this.#pace === 'step' && !forced) this.#phase = 'paused'
+    else if ((this.#pace === 'step' && !forced) || (first && isYours(beat))) this.#phase = 'paused'
     else this.#next()
   }
 
-  #breathe(): void { this.#flowing = this.#only === undefined; this.#rest = 0 }
+  #breathe(): void { this.#flowing = this.#only === undefined && !isYours(this.#order[this.#active]); this.#rest = 0 }
   /** 正停在两段中间，等一小会儿就往下讲。下一段来晚了，从它来的时候算起。 */
   #onward(): boolean {
-    return this.#flowing && this.#phase === 'part-end' && this.#pace === 'flow' && this.#sent === undefined && this.#order[this.#shown] !== undefined
+    return this.#flowing && !this.#reading && this.#phase === 'part-end' && this.#pace === 'flow' && this.#sent === undefined && this.#order[this.#shown] !== undefined
   }
 
   #next(): void {
@@ -379,6 +376,7 @@ export class LecturePlayer {
     else this.#phase = this.#restPhase()
   }
 
+  #yours(): boolean { return this.#finished && /^(?:paused|part-end)$/.test(this.#phase) && isYours(this.#order[this.#active]) }
   #answered(): boolean { return this.#order[this.#active]?.segment.reply !== undefined }
   #restPhase(): Phase { return restPhaseOf(this.#order, this.#active, this.#shown, this.#segments, this.#hooks.offline, this.#raised) }
 
@@ -386,12 +384,14 @@ export class LecturePlayer {
     const next = this.#order[this.#shown]
     const caption = this.#active < 0 ? '' : (this.#sentences[this.#sentence]?.text ?? '')
     return {
-      phase: this.#phase, beats: this.#order.slice(0, this.#shown), active: this.#active, caption, halted: this.#breaks[0]?.key, speaking: (this.#phase === 'playing' || this.#phase === 'guessing') && this.#spoke && !this.#speechDone, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
-      hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, awaiting: this.#sent !== undefined, onward: this.#onward(), pace: this.#pace, rate: this.#rate, silent: this.#voice.silent,
+      phase: this.#phase, yours: this.#yours(), beats: this.#order.slice(0, this.#shown), active: this.#active, caption, halted: this.#breaks[0]?.key, speaking: (this.#phase === 'playing' || this.#phase === 'guessing') && this.#spoke && !this.#speechDone, comparingMark: this.#sentences[this.#sentence]?.comparingMark,
+      hasNext: next !== undefined, answerNext: next?.segment.kind === 'answer' && next.index === 0, awaiting: this.#sent !== undefined, onward: this.#onward(), pace: this.#pace, rate: this.#rate, silent: this.#voice.silent, reading: this.#reading, since: this.#since,
     }
   }
 
   #emit(): void {
+    if (this.#run) { this.#since = this.#run; this.#run = undefined }
+    if (this.#reached) { const at = this.#reached; this.#reached = undefined; this.#hooks.onCursor?.(at, this.#rate) }
     this.#view = this.#snapshot()
     for (const fn of this.#listeners) fn()
     for (const fn of this.#frames) fn()

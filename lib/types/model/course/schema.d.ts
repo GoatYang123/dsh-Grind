@@ -148,6 +148,32 @@ export declare const QuizArgsSchema: z.ZodObject<{
             }, z.core.$strict>>;
             hide: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        lab: z.ZodOptional<z.ZodObject<{
+            model: z.ZodEnum<{
+                netfold: "netfold";
+                nodewalk: "nodewalk";
+                sourceport: "sourceport";
+                rcswitch: "rcswitch";
+                acphasor: "acphasor";
+                diodeload: "diodeload";
+                rectcap: "rectcap";
+                bjtload: "bjtload";
+                cescope: "cescope";
+                opamp: "opamp";
+                cmosgate: "cmosgate";
+                logiccmos: "logiccmos";
+                kmap: "kmap";
+                gatehazard: "gatehazard";
+                latchclock: "latchclock";
+                shiftchain: "shiftchain";
+                ripplecount: "ripplecount";
+                clockslack: "clockslack";
+            }>;
+            params: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                key: z.ZodString;
+                value: z.ZodNumber;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>;
         answer: z.ZodString;
         why: z.ZodString;
         point: z.ZodOptional<z.ZodNumber>;

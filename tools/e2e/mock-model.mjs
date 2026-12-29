@@ -293,6 +293,7 @@ async function trickle(res, slow, text, emit) {
   return !res.destroyed
 }
 
+let stalls = Number(process.env.DTUTOR_MOCK_STALL) || 0
 async function sendSse(res, id, model, action, callSeq) {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
@@ -507,6 +508,14 @@ const server = createServer(async (req, res) => {
     }
     const completionId = `chatcmpl-mock-${seq}`
     const model = typeof body.model === 'string' ? body.model : 'mock-tutor'
+    // 装作连接断了却没人说：写了一个字就再没动静。只有前几次这样（DTUTOR_MOCK_STALL）
+    if (body.stream && teaching && stalls > 0) {
+      stalls -= 1
+      entry.stalled = true
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', connection: 'keep-alive' })
+      res.write(`data: ${JSON.stringify({ id: completionId, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta: { role: 'assistant', content: '好' }, finish_reason: null }] })}\n\n`)
+      return
+    }
     if (body.stream) void sendSse(res, completionId, model, action, seq)
     else sendJsonCompletion(res, completionId, model, action, seq)
     return

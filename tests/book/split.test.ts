@@ -283,6 +283,59 @@ describe('认题', () => {
     expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeGreaterThan(0.4)
     expect(q1!.cuts[0]!.x + q1!.cuts[0]!.w).toBeLessThan(0.5)
   })
+
+  it('无卷头但有选择题/大题结构的电子真题能认出；重复页眉不冲掉卷头特征；作业与横版课件不当成卷子', () => {
+    const mcq = [rows(
+      '一、选择题',
+      '1. First question?', 'A. opt1', 'B. opt2', 'C. opt3', 'D. opt4',
+      '2. Second question?', 'A. opt1', 'B. opt2', 'C. opt3', 'D. opt4',
+      '3. Third question?', 'A. opt1', 'B. opt2', 'C. opt3', 'D. opt4',
+    )]
+    expect(splitExam(mcq, 'sheet_22.pdf').likely).toBe(true)
+
+    const repeatedHeader = (pNo: number): BookPage => ({
+      w: 842, h: 595,
+      lines: [
+        { y: 0.05, h: 0.02, runs: [[0.06, 0.3, '示例大学试卷专用纸']] },
+        { y: 0.08, h: 0.02, runs: [[0.06, 0.3, '学院 计算机 专业 计科 学号']] },
+        { y: 0.20, h: 0.02, runs: [[0.06, 0.4, `${pNo * 2 - 1}. Give the state diagram.`]] },
+        { y: 0.40, h: 0.02, runs: [[0.06, 0.4, `${pNo * 2}. Convert the NFA to DFA.`]] },
+      ],
+    })
+    expect(splitExam([repeatedHeader(1), repeatedHeader(2), repeatedHeader(3)], '25261.pdf').likely).toBe(true)
+
+    const provenance = [rows(
+      '1. 写出五元组定义（出自作业2）',
+      '2. 画出对应的 DFA',
+      '3. 画出对应的 NFA',
+      '4. 证明语言不是正则的',
+      '5. 求最小化自动机',
+      '6. 写出文法 G',
+      '7. 构造 PDA',
+      '8. 判断可判定性',
+    )]
+    expect(splitExam(provenance, '题目.pdf').likely).toBe(true)
+    expect(splitExam(provenance, '作业1-参考答案.pdf').likely).toBe(false)
+
+    const slide: BookPage = {
+      w: 960, h: 540,
+      lines: [
+        line(0.15, '1. 概念介绍', 0.04),
+        line(0.30, '2. 基本架构', 0.04),
+        line(0.45, '3. 应用场景', 0.04),
+        line(0.60, '4. 课后总结', 0.04),
+      ],
+    }
+    expect(splitExam([slide], 'ch1.pdf').likely).toBe(false)
+  })
+
+  it('卷头写着「重点中学」的、几十页合成一份的历年真题、横版的期末卷，都还是卷子', () => {
+    const five = ['1. 已知集合，求交集', '2. 求函数的定义域', '3. 计算下列各式', '4. 证明不等式', '5. 求数列的通项']
+    expect(splitExam([rows('江苏省重点中学 2024 届高三期末考试', '数学', ...five)], '2024期末试卷.pdf').likely).toBe(true)
+    const years = Array.from({ length: 45 }, (_, i) => (i % 3 === 0 ? rows(`${2005 + i / 3} 年全国硕士研究生入学统一考试`, '数学试题', '考试时间 180 分钟 满分 150 分', ...five) : rows('6. 计算下列极限', '7. 求导数', '8. 求积分')))
+    expect(splitExam(years, '考研数学历年真题.pdf').likely).toBe(true)
+    expect(splitExam([{ ...rows(...five), w: 1190, h: 842 }], '高数期末试卷.pdf').likely).toBe(true)
+  })
 })
 
 describe('数次数', () => {

@@ -1,10 +1,11 @@
-import type { Circuit } from '../../../src/model/circuit/plan.js'
+import type { Circuit, LabFigure } from '../../../src/model/circuit/plan.js'
 import type { Pair } from '../labs/cases.js'
 import { branch, bridge, bulbs, crossed, meters } from './plans.js'
 
 export interface Problem {
   show:string
   circuit?:Circuit
+  lab?:LabFigure
   ask:Pair
   options:Pair[]
   right:number

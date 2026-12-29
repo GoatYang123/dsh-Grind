@@ -48,7 +48,7 @@ async function write() {
   await click('[data-dt2-action="confirm-plan"]')
   await click('[data-dt2-open^="l1:"]')
   await waitFor('.dt2-hero-sound', '这一节备好了', 40_000)
-  await click('.dt2-hero-sound')
+  await click('.dt2-hero-sound [data-dt2-listen="mute"]')
   const before = (await records()).length
   await click('[data-dt2-wb-act="play"]')
   await sleep(500)

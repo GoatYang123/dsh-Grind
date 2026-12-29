@@ -33,6 +33,7 @@ import type { Picked, Ring } from './pen.js'
 import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
+import { useReadFrom } from './read.js'
 import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting } from './piles.js'
 import type { Row } from './piles.js'
 import { PlaneCard } from './plane.js'
@@ -58,7 +59,7 @@ export interface BoardProps extends EndProps {
   /** 打开时先翻到这一段。 */
   readonly look?: string | null
   /** 从这一段重新听。 */
-  readonly onHear?: (segmentId: string) => void
+  readonly onHear?: ((segmentId: string) => void) | undefined
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
   /** 替学习者举手问一句。没有导师在的地方不给。 */
   readonly onAsk?: ((text: string) => void) | undefined
@@ -99,7 +100,9 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const settled = useRef(0)
   const [width, setWidth] = useState(560)
   const [follow, setFollow] = useState(look === null)
-  const groups = useMemo(() => foldBoard(view.beats), [view.beats])
+  /** 自己读：导师说的话也摆在板上。换学习者来讲的时候收起来，不然就是照着念。 */
+  const reading = view.reading && !talk
+  const groups = useMemo(() => foldBoard(view.beats, reading), [view.beats, reading])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusOf(groups, view.beats, view.active)
   /** 插话的时候，正课停在哪样东西上。 */
@@ -109,7 +112,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const { font, size } = useBoardPrefs()
   const { text, figure } = SIZE_PX[size]
   const desk = talk?.desk ?? null
-  const kinds = useMemo(() => kindsIn(view.beats), [view.beats])
+  const kinds = useMemo(() => kindsIn(view.beats, reading), [view.beats, reading])
   const split = useMemo(() => (width >= SPLIT_WIDTH ? splitting(kinds) : new Set<string>()), [kinds, width])
   const over = view.phase === 'done' && !plain && !talk
   const focus = over ? 'end' : now
@@ -156,7 +159,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   useEffect(() => {
     const el = scroller.current
     const target = spotted()
-    if (!el || !target || (!follow && !onCircle)) return undefined
+    if (!el || !target || reading || (!follow && !onCircle)) return undefined
     if (jots?.busy()) { const wait = setTimeout(() => setRested((n) => n + 1), REST_MS + 200); return () => clearTimeout(wait) }
     const box = target.getBoundingClientRect()
     // 拿起笔的时候，眼前有东西就不动，一动要圈的地方就跑了；从结尾卡过来眼前是空的，才滑回刚讲的地方
@@ -191,6 +194,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     return undefined
     // 轮到学习者时控制条会变高，得再让一让，别压住答题框
   }, [focus, view.active, follow, width, view.phase === 'asking', rested])
+
+  useReadFrom({ scroller, width, touched, placed, since: reading && look === null ? view.since ?? view.beats[groups.findLast(({ beat }) => beat <= view.active)?.beat ?? 0]?.key : undefined })
 
   // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢
   const phase = useRef(view.phase)
@@ -289,6 +294,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
+      case 'said': return <p className="dt2-wb-said"><Line text={shownOf(item.action.text)} /></p>
       case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
     }
   }
@@ -379,7 +385,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       {jots && <JotEdges scroller={scroller} jots={jots} onGo={onTouch} />}
       <div className="dt2-wb-float">
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
-        {!follow && !talk && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
+        {!follow && !talk && !reading && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
         {jots?.on && <JotBar jots={jots} />}
       </div>
     </div>

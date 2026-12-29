@@ -55,11 +55,11 @@ export function familyOf(font: string): string {
 export type Trying = 'ask' | 'try' | 'listen'
 export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
 /** `voice`：空着是自动挑电脑自带的；`system:名字`、`deepseek:音色`、`bailian:音色` 或 `local:音色编号` 是自己选的。 */
-/** `sound`：关了声音，下一节、下次打开都还是关着的。 */
+/** `sound`：关了声音，下一节、下次打开都还是关着的。`read`：不听，自己读文字；换回来听时，出不出声还是原来的。 */
 /** `effort`：举手提问用哪一档推理等级。空着是用主页「模型」里给平时回答选的，那里没选就和这门课一样。 */
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly effort: string }
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly read: boolean; readonly effort: string }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, effort: '' }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, read: false, effort: '' }
 
 function stored(): BoardPrefs {
   try {
@@ -70,6 +70,7 @@ function stored(): BoardPrefs {
       voice: typeof saved.voice === 'string' && /^(system|deepseek|local|bailian):./.test(saved.voice) ? saved.voice.slice(0, 160) : DEFAULTS.voice,
       trying: TRYING.find((one) => one === saved.trying) ?? DEFAULTS.trying,
       sound: saved.sound !== false,
+      read: saved.read === true,
       effort: typeof saved.effort === 'string' ? saved.effort.slice(0, 100) : DEFAULTS.effort,
     }
   } catch { return DEFAULTS }

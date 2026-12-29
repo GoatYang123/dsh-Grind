@@ -14,7 +14,7 @@ import { LecturePlayer } from '../player.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
 import { PASSING } from '../cloud-voice.js'
-import { chosenVoice, silentVoice, warmVoices } from '../voice.js'
+import { chosenVoice, silentVoice, wakeVoice, warmVoices } from '../voice.js'
 import type { Voice } from '../voice.js'
 import { Icon } from '../../ui/icons.js'
 import { visibleTrial } from '../experiment/frame.js'
@@ -31,6 +31,8 @@ import { QuoteButton } from './quote.js'
 import type { Quoted } from './quote.js'
 import { RetellDock } from './retell.js'
 import { useRetell } from './retell-state.js'
+import { ListenPick } from './listen.js'
+import type { Listening } from './listen.js'
 import { VoicePick } from './voices.js'
 import { Preparing } from './waiting.js'
 import { Hero, Opening } from '../../ui/hero.js'
@@ -134,7 +136,8 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const root = useRef<HTMLDivElement | null>(null)
   const jots = useJots(api.jots, !still)
   const voice = useRef<{ locale: Locale; voice: Voice | undefined } | null>(null)
-  const { voice: choice, trying, sound } = useBoardPrefs()
+  const { voice: choice, trying, sound: aloud, read: reading } = useBoardPrefs()
+  const sound = aloud && !reading
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
   const spoken = useRef(locale)
   const tickets = useRef({ next: 0, applied: 0 })
@@ -174,8 +177,15 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 遇到能先猜的图，停不停下来请他试，由他在设置里定。学法不拦：选了听老师讲，也照样请
   const offer = trying !== 'listen'
   useEffect(() => player.setOffer(offer), [player, offer])
+  useEffect(() => player.setReading(reading), [player, reading])
   // 语音列表来晚了：把「没有语音」的结论作废，下次点播放时重新找
   useEffect(() => warmVoices(() => { if (voice.current && !voice.current.voice) voice.current = null }), [])
+  useEffect(() => {
+    if (!sound) return undefined
+    const wake = (): void => { void wakeVoice(spoken.current, choice) }
+    wake()
+    return warmVoices(wake)
+  }, [sound])
   const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
 
   const refresh = useCallback(() => { run(() => api.state()).catch(() => setLoadFailed(true)) }, [api, run])
@@ -303,20 +313,21 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   /** 正讲的这一步没画出来，导师也还没补画过。补画的那份回答不记问的是什么，别的提问都记。 */
   const here = view.beats[view.active]
   const blank = here?.segment.lost?.includes(here.index) === true && !lecture.segments.some(({ kind, anchor, question: about, circled, correction }) => kind === 'answer' && anchor === here.key && !about && !circled && !correction)
-  const toggleSound = (): void => {
+  const listen = reading ? 'read' : sound ? 'sound' : 'mute'
+  const listenBy = (way: Listening): void => {
     // 重新打开声音时再试一次语音，说不定刚才只是暂时用不了
-    if (!sound) voice.current = null
-    setBoardPrefs({ sound: !sound })
+    if (way === 'sound') voice.current = null
+    setBoardPrefs(way === 'read' ? { read: true } : { read: false, sound: way === 'sound' })
     setNotice(null)
-    void applyVoice(!sound)
+    void applyVoice(way === 'sound')
   }
   if (view.active < 0) {
     if (sample) return <div className="dt2-wb-stage" />
     return (
       <div className="dt2-wb-stage">
-        <Hero topic={lecture.lecture.topic} say={shared ? copy.sharedReady : copy.ready} data-dt2-wb-phase={view.phase}>
-          <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" onClick={play}><Icon name="play" />{copy.play}</button>
-          <button type="button" className="dt2-btn dt2-btn-quiet dt2-hero-sound" aria-pressed={sound} onClick={toggleSound}><Icon name={sound ? 'sound' : 'mute'} size={16} />{sound ? copy.withSound : copy.withoutSound}</button>
+        <Hero topic={lecture.lecture.topic} say={shared ? copy.sharedReady : reading ? copy.readReady : copy.ready} data-dt2-wb-phase={view.phase}>
+          <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" onClick={play}><Icon name={reading ? 'book' : 'play'} />{reading ? copy.startRead : copy.play}</button>
+          <div className="dt2-hero-sound"><ListenPick value={listen} onPick={listenBy} /><small>{copy.listenHints[listen]}</small></div>
           {sound && (picking ? <div className="dt2-hero-voice"><VoicePick locale={lecture.lecture.locale} ownOnly={shared} /></div> : <button type="button" className="dt2-btn-link" data-dt2-wb-act="change-voice" onClick={() => setPicking(true)}>{copy.changeVoice}</button>)}
         </Hero>
         {notice && <p className="dt2-wb-notice" role="alert">{notice}</p>}
@@ -326,14 +337,14 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
-      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={(id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
+      <Board player={player} view={view} notice={notice} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
         jots={shared || talking?.covered ? undefined : jots}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
-        player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} sound={sound} locale={lecture.lecture.locale} question={question} onPlay={play}
-        onSound={toggleSound}
+        player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} listen={listen} locale={lecture.lecture.locale} question={question} onPlay={play}
+        onListen={listenBy}
         // 「讲深一点」是听懂了才问的，不算没懂的地方
         onAsk={(text) => send(pen && quoted !== null ? copy.quoteAsk(quoted, text) : text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
         efforts={efforts} lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}

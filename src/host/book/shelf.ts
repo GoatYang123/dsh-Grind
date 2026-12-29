@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import type { FoundArticle } from '../../model/book/article.js'
 import { dissect, MOST_PAGES as ARTICLE_LIMIT, sectionsOf } from '../../model/book/dissect.js'
-import { blankOf, chaptersOf, shiftOf } from '../../model/book/outline.js'
+import { blankOf, chaptersOf, isDeck, shiftOf } from '../../model/book/outline.js'
 import { MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
 import { BOOK_ID, onlyWords, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
@@ -54,10 +54,10 @@ type Extra = Pick<Extract<ReadReply, { pages: unknown }>, 'marks' | 'labels'>
 const sectioned = (pages: readonly BookPage[], had: Chapter[], shift: number | undefined): Chapter[] => { const own = had.length < 3 ? chaptersOf(pages, sectionsOf(pages), 'pdf', shift) : had; return own.length > had.length ? own : had }
 /** 从字里认出来的：目录、印的页码、哪几页没有字、有哪些题；像论文的，还有图、表、公式。 */
 function knownOf(pages: readonly BookPage[], { marks, labels }: Extra, kind: BookKind, name: string): Pick<Book, 'chapters' | 'shift' | 'blank' | 'exam' | 'article'> {
-  const shift = kind === 'slides' || kind === 'photos' ? undefined : shiftOf(pages, labels)
+  const [shift, exam] = [kind === 'slides' || kind === 'photos' ? undefined : shiftOf(pages, labels), splitExam(pages, name)]
   const article: FoundArticle = kind === 'slides' ? { likely: false, parts: [] } : dissect(pages)
-  const chapters = chaptersOf(pages, marks, kind, shift)
-  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam: splitExam(pages, name), article }
+  const chapters = chaptersOf(pages, marks, kind === 'pdf' && marks.length === 0 && !exam.likely && !article.likely && isDeck(pages) ? 'slides' : kind, shift)
+  return { ...(shift === undefined ? {} : { shift }), chapters: article.likely ? sectioned(pages, chapters, shift) : chapters, blank: blankOf(pages), exam, article }
 }
 /** 照片没有名字，卷子、论文上印着的标题就是它的名字。 */
 const titled = (book: Book): Book => { const title = book.article?.likely ? book.article.title : book.exam?.papers[0]?.name; return book.kind === 'photos' && title !== undefined ? { ...book, name: title } : book }

@@ -6,6 +6,7 @@
  *
  * 两种讲起来一样，都是带着过，差的只是「过哪几块、谁先谁后」。装得下哪几块在 `gauge.ts` 的 `placed`。
  */
+import { numberOf } from '../lecture/symbols.js'
 import type { Locale } from '../schema.js'
 import type { Course } from './types.js'
 
@@ -28,14 +29,18 @@ type Told = Pick<Course, 'basics' | 'kind' | 'locale'>
 const answerTo = ({ basics }: Told, asked: Asked): string | null | undefined => basics?.find(({ question }) => question === asked.question)?.answer
 export const isSprint = (course: Told): boolean => course.kind === 'review' && saysSprint(answerTo(course, REVIEW_WAY[course.locale]), course.locale)
 
-const DIGITS: Record<string, string> = { 一: '1', 二: '2', 两: '2', 三: '3', 四: '4', 五: '5', 六: '6', 七: '7', 八: '8', 九: '9', 十: '10' }
 /** 自己写的「3 到 5 小时」「两三个小时」「一个半小时」「一晚上」。说的是一段的，照少的算；看不懂的就当没说。 */
 export function minutesSaid(answer: string): number | undefined {
   // 「每天 2 小时」不知道一共几天
   if (/每天|每晚|a day|per day|each day/i.test(answer)) return undefined
   const text = answer.normalize('NFKC')
-    .replace(/([一二两三四五六七八九])[二两三四五六七八九](?=个|小时|天)/g, '$1')
-    .replace(/[一二两三四五六七八九十]/g, (one) => DIGITS[one]!)
+    .replace(/(?![百千])[零〇一二两三四五六七八九十百千]+/g, (words) => {
+      // 「两三」「三四十」照少的算，时间段的两头都可以这么写。
+      const low = words.replace(/([一二两三四五六七八九])[二两三四五六七八九](?=[十百千]|$)/g, '$1')
+      // 「一百五」省了「十」，「一千五」省了「百」；「一百零五」照写的算。
+      const full = low.replace(/([百千])[一二两三四五六七八九]$/, (end, place: string) => end + (place === '百' ? '十' : '百'))
+      return numberOf(full) ?? words
+    })
     .replace(/(\d)个半小时/g, '$1.5小时').replace(/半个?小时|half an hour/gi, '30分钟')
   const found = /(\d+(?:\.\d+)?)(?:\s*(?:到|至|~|-|–|—|to)\s*\d+(?:\.\d+)?)?\s*(?:多|几)?\s*(个?小时|hours?|hrs?|h\b|分钟|min|个?晚上?|nights?|evenings?|天|days?)/i.exec(text)
   if (!found) return undefined

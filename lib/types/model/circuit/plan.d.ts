@@ -84,4 +84,15 @@ export declare function layout(d: Circuit): Layout | Fault;
 /** 存成文件的笔记里画不了图，用话写清题图里有什么。接线回课里看原图。 */
 export declare function inWords(d: Circuit, zh: boolean): string;
 export declare function netlist(d: Circuit): string;
+/** 模电与数电题只保存白板模型和题设。作答后再按同一预测时刻重放，绝不存输出帧、提示或代码。 */
+export declare const quizModels: readonly ["netfold", "nodewalk", "sourceport", "rcswitch", "acphasor", "diodeload", "rectcap", "bjtload", "cescope", "opamp", "cmosgate", "logiccmos", "kmap", "gatehazard", "latchclock", "shiftchain", "ripplecount", "clockslack"];
+export interface LabFigure {
+    model: (typeof quizModels)[number];
+    params?: {
+        key: string;
+        value: number;
+    }[] | undefined;
+}
+export declare const copyLab: ({ model, params }: LabFigure) => LabFigure;
+export declare const labLine: (lab: LabFigure) => string;
 //# sourceMappingURL=plan.d.ts.map

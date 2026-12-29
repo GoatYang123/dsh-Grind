@@ -7,10 +7,11 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
 const out = process.argv[2]
+const abcde = process.argv.includes('--abcde')
 const silicon = process.argv.includes('--silicon')
 const circuits = process.argv.includes('--circuits')
 const engineering = process.argv.includes('--engineering')
-const lab = silicon || circuits || engineering || process.argv.includes('--lab')
+const lab = abcde || silicon || circuits || engineering || process.argv.includes('--lab')
 const review = lab || process.argv.includes('--samples')
 if (!out) throw new Error('请指定输出目录')
 const root = resolve(import.meta.dirname, '../../..')
@@ -23,7 +24,7 @@ const skins = Object.fromEntries(readdirSync(art, {recursive:true}).filter(n => 
 const { output } = await build({
   input: join(import.meta.dirname, lab ? '../labs/review.tsx' : review ? 'review.tsx' : 'gallery.tsx'), platform: 'browser', cwd: root, write: false, logLevel: 'warn',
   moduleTypes: { '.webp': 'dataurl', '.woff2': 'dataurl', '.svg': 'dataurl' },
-  transform: { define: { 'process.env.NODE_ENV': '"production"', __ENGINEERING__: JSON.stringify(engineering), __CIRCUITS__: JSON.stringify(circuits), __SILICON__: JSON.stringify(silicon), __LESSON_ART__: JSON.stringify(skins) } },
+  transform: { define: { 'process.env.NODE_ENV': '"production"', __ENGINEERING__: JSON.stringify(engineering), __CIRCUITS__: JSON.stringify(circuits), __SILICON__: JSON.stringify(silicon), __ABCDE__: JSON.stringify(abcde), __LESSON_ART__: JSON.stringify(skins) } },
   output: { format: 'iife', minify: true, codeSplitting: false },
 })
 const reactDom = createRequire(require.resolve('react-dom'))
@@ -37,7 +38,7 @@ const code = `/*! \n${notices}\n*/\n${output[0].code}`.replace(/<\/(script)/gi, 
 const html = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;font-src data:">
-<title>DSH-Grind · ${silicon ? '电机与半导体课堂' : circuits ? '电路课堂' : engineering ? '理工科课堂' : lab ? '学科白板' : review ? '先猜再讲' : '物理实验'}</title></head>
+<title>DSH-Grind · ${abcde ? '理工课堂' : silicon ? '电机与半导体课堂' : circuits ? '电路课堂' : engineering ? '理工科课堂' : lab ? '学科白板' : review ? '先猜再讲' : '物理实验'}</title></head>
 <body style="margin:0"><div id="root"></div><script>${review ? `(()=>{const localStorage={getItem:()=>null,setItem:()=>{}};${code}\n})();` : code}</script></body></html>`
 mkdirSync(out, { recursive: true })
-writeFileSync(join(out, silicon ? '电机与半导体课堂.html' : circuits ? '电路课堂.html' : engineering ? '理工科课堂.html' : lab ? '试玩.html' : review ? 'Grind-三个物理样板.html' : 'Grind-物理实验室.html'), html)
+writeFileSync(join(out, abcde ? '理工课堂.html' : silicon ? '电机与半导体课堂.html' : circuits ? '电路课堂.html' : engineering ? '理工科课堂.html' : lab ? '试玩.html' : review ? 'Grind-三个物理样板.html' : 'Grind-物理实验室.html'), html)

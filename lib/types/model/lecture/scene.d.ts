@@ -1,3 +1,4 @@
+import type { Solid } from './solid.js';
 import type { Thing } from './things.js';
 export declare const FRAME: {
     readonly w: 100;
@@ -17,7 +18,7 @@ export declare const SIDES: readonly ["above", "below", "left", "right"];
 export type Side = (typeof SIDES)[number];
 export interface ScenePart {
     id: string;
-    is: 'thing' | 'box' | 'block' | 'shape' | 'line' | 'text' | 'word';
+    is: 'thing' | 'box' | 'block' | 'shape' | 'solid' | 'line' | 'dot' | 'text' | 'word';
     /** 正中间在哪。`line` 是从哪里开始。 */
     x?: number | undefined;
     y?: number | undefined;
@@ -50,6 +51,15 @@ export interface ScenePart {
     /** 说明和新词贴着哪样东西、贴在哪一边。不写哪一边就由程序挑空着的。 */
     by?: string | undefined;
     side?: Side | undefined;
+    /** 立体图形：哪一种，长、宽（往后）、高各多少份，顶点叫什么、标不标。`r` 是整个图的一半大。怎么拆成棱和顶点见 `solid.ts`。 */
+    solid?: Solid | undefined;
+    size?: number[] | undefined;
+    names?: string[] | undefined;
+    letters?: boolean | undefined;
+    /** 点落在 `from` 到 `to` 的几成处，不写就是中点。 */
+    at?: number | undefined;
+    /** 从哪个立体图形上拆出来的。导师不写，程序填。 */
+    of?: string | undefined;
 }
 export interface SceneAction {
     type: 'scene';

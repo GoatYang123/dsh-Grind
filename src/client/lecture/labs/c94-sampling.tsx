@@ -107,6 +107,7 @@ function ClockRange({end,limit,span,zh}:{end:number;limit:number;span:number;zh:
 function SampleCount({w,zh,count}:{w:number;zh:boolean;count:number}){
   const mark=useMark()
   if(!mark)return null
+  if(mark.choice)return <Label x={w/2} y={24} width={w-16} text={zh?'只在 CLK 上升沿采样':'Sample on each rising edge of CLK'} tone={ink} size={16} strong/>
   const left=w<500?144:211,right=w-23,unit=(right-left)/5,pos=(v:number)=>left+v*unit
   const answer=mark.phase==='done'
   return <g data-sample-count="">

@@ -1,11 +1,11 @@
-/** 只复用课堂题卡和题图。单文件模式只记住这 7 道自带题的选项编号，不读宿主数据。 */
+/** 只复用课堂题卡和题图。单文件模式只记住自带题的选项编号，不读宿主数据。 */
 import { useEffect, useRef, useState } from 'react'
 import { QuestionCard } from '../../../src/client/course/question-card.js'
 import { COURSE_STYLES } from '../../../src/client/course/styles.js'
 import { QuestionFigure } from '../../../src/client/circuit/question.js'
 import type { QuizItem } from '../../../src/model/course/types.js'
 import { copyCircuit } from '../../../src/model/circuit/plan.js'
-import { quiz } from './quiz.js'
+import { quiz, type Problem } from './quiz.js'
 
 export const circuitStyle=COURSE_STYLES+`
 .dt2-samples .dt2-course { height:auto; flex:1; }
@@ -36,44 +36,49 @@ export const circuitStyle=COURSE_STYLES+`
  .dt2-circuit-practice .dt2-circuit-item { padding:14px; }
 }
 `
-const storageKey='grind.offline.circuit-quiz.1'
+const keyOf=(extra:boolean)=>extra?'grind.offline.academy-quiz.1':'grind.offline.circuit-quiz.1'
 type Picks=Record<number,number|null>
-let fallback:Picks={}
-function fetchPicks(){
+const memory=new Map<string,Picks>()
+function fetchPicks(storageKey:string,all:Problem[]){
+  // file: 页面在部分浏览器里不能写本地存储。换一道题时仍可用本页内存。
+  const current=memory.get(storageKey)
+  if(current)return current
   try{
     const saved=JSON.parse(window.localStorage.getItem(storageKey)??'{}') as Picks
     const out:Picks={}
-    quiz().forEach((q,i)=>{
+    all.forEach((q,i)=>{
       const v=saved[i]
       if(v===null||(v!==undefined&&Number.isInteger(v)&&v>=0&&v<q.options.length))out[i]=v
     })
     return out
-  }catch{return fallback}
+  }catch{return {} as Picks}
 }
-function store(picks:Picks){
-  fallback=picks
+function store(storageKey:string,picks:Picks){
+  memory.set(storageKey,picks)
   try{window.localStorage.setItem(storageKey,JSON.stringify(picks));return true}catch{return false}
 }
-export function quizRoute(hash:string){
-  return /^q[1-7]$/.test(hash)
+export function quizRoute(hash:string,count=quiz().length){
+  return /^q[1-9]\d*$/.test(hash)&&Number(hash.slice(1))<=count
 }
-export function Practice({zh,review}:{zh:boolean;review:boolean}){
+export function Practice({zh,review,bank}:{zh:boolean;review:boolean;bank?:Problem[]|undefined}){
   const pick=(cn:string,en:string)=>zh?cn:en
-  const [picks,save]=useState(fetchPicks)
+  const all=bank??quiz(), storageKey=keyOf(!!bank)
+  const [picks,save]=useState(()=>fetchPicks(storageKey,all))
   const [saved,status]=useState(true)
   const ref=useRef<HTMLDivElement>(null)
-  const all=quiz(),lang=zh?0:1,hash=location.hash.slice(1)
-  const [at,go]=useState(()=>quizRoute(hash)?Number(hash.slice(1))-1:Math.max(0,all.findIndex((_,i)=>!(i in picks))))
+  const lang=zh?0:1,hash=location.hash.slice(1)
+  const [at,go]=useState(()=>quizRoute(hash,all.length)?Number(hash.slice(1))-1:Math.max(0,all.findIndex((_,i)=>!(i in picks))))
   const [wrong,filter]=useState(true)
   const q=all[at]!,chosen=picks[at],answers=chosen!==undefined
   const item:QuizItem={question:q.ask[lang],options:q.options.map(p=>p[lang]),
+    ...(q.lab&&{lab:q.lab}),
     ...(q.circuit&&{circuit:copyCircuit(q.circuit,!answers)}),
     ...(answers&&{chosen,right:q.right,why:q.why[lang]})}
   const completed=all.map((_,i)=>i).filter(i=>i in picks)
   const missed=completed.filter(i=>picks[i]!==all[i]!.right)
   const list=wrong&&missed.length?missed:completed
   useEffect(()=>{if(ref.current)ref.current.scrollTop=0},[review,at,wrong])
-  function change(next:Picks){save(next);status(store(next))}
+  function change(next:Picks){save(next);status(store(storageKey,next))}
   function retry(i:number){
     const next={...picks};delete next[i];change(next)
     if(review)location.hash='q'+(i+1)
@@ -81,7 +86,7 @@ export function Practice({zh,review}:{zh:boolean;review:boolean}){
   }
   function advance(){
     if(at+1===all.length){location.hash='review';return}
-    if(quizRoute(hash))location.hash='q'+(at+2)
+    if(quizRoute(hash,all.length))location.hash='q'+(at+2)
     else go(at+1)
   }
   return <div className="dt2-course dt2-circuit-practice" ref={ref}>
@@ -97,11 +102,11 @@ export function Practice({zh,review}:{zh:boolean;review:boolean}){
           return <article key={i} className="dt2-circuit-item" data-review-item={i+1}>
             <small>{pick(`第 ${i+1} 题`,`Question ${i+1}`)}</small>
             <h3>{p.ask[lang]}</h3>
-            <QuestionFigure circuit={p.circuit} compact/>
+            <QuestionFigure circuit={p.circuit} lab={p.lab} compact/>
             <p>{guess!==null&&guess!==p.right&&<s>{p.options[guess]![lang]}</s>}<b>{p.options[p.right]![lang]}</b>　{p.why[lang]}</p>
             <div className="dt2-circuit-links">
               <button onClick={()=>retry(i)} type="button">{pick('重做这题','Retry')}</button>
-              {p.circuit&&<a href={'#'+p.show}>{pick('看课堂演示','See the lesson')} →</a>}
+              {(p.circuit||p.lab)&&<a href={'#'+p.show}>{pick('看课堂演示','See the lesson')} →</a>}
             </div>
           </article>
         })}
@@ -110,7 +115,7 @@ export function Practice({zh,review}:{zh:boolean;review:boolean}){
         <a href="#quiz">{pick('回到小测','Back to quiz')}</a>
         {!!completed.length&&<button type="button" onClick={()=>{change({});location.hash='q1'}}>{pick('清空这次练习并重做','Clear these answers and restart')}</button>}
       </div>
-      <small>{pick('这个文件只在本机保存这 7 题选过的选项，不连接 DSH。','Only your choices for these seven questions are kept locally. No DSH connection.')}</small>
+      <small>{pick('只在本机保存这次练习选过的选项，不连接 DSH。','Only the options you chose for this quiz are kept on this device. No DSH connection.')}</small>
     </div>:<section className="dt2-cq" data-dt2-course="quiz">
       <QuestionCard key={at} item={item} at={at} total={all.length} busy={false} failed={false}
         from={completed.length?<a href="#review">{pick('回顾','Review')}</a>:undefined}
@@ -118,7 +123,7 @@ export function Practice({zh,review}:{zh:boolean;review:boolean}){
       <nav className="dt2-circuit-links">
         {at>0?<a href={'#q'+at}>← {pick('上一题','Previous')}</a>:<span/>}
         {answers&&<button type="button" onClick={()=>retry(at)}>{pick('重做这题','Retry')}</button>}
-        <a href={'#'+q.show}>{pick('去课堂动手','Open workbench')} →</a>
+        <a href={'#'+q.show}>{bank?pick('看同类例题','Related lesson'):pick('去课堂动手','Open workbench')} →</a>
       </nav>
       {!saved&&<small>{pick('浏览器没有开启本地存储。关闭页面后这次答题会消失。','Local storage is unavailable. Choices will be lost when the page closes.')}</small>}
     </section>}

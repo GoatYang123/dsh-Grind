@@ -23,6 +23,26 @@ describe('哪一种复习、有几小时', () => {
     expect(isSprint(course([], { basics: [{ question: '这次怎么复习？', answer: '时间不够了，挑重点' }] }))).toBe(true)
     expect(isSprint(course([], { kind: 'long' }))).toBe(false)
   })
+  it('汉字写的时长和阿拉伯数字一样，一段的照少的算', () => {
+    const said = { '三十分钟': 30, '十二小时': 720, '四十五到六十分钟': 45, '二三十分钟': 20, '一百二十分钟': 120, '二百零三分钟': 203, '三四十 分钟': 30 }
+    for (const [text, minutes] of Object.entries(said)) expect(minutesSaid(text), text).toBe(minutes)
+  })
+  it.each([
+    ['1到两三 小时', 60], ['1到两三晚', 240], ['一到两三 h', 60], ['一两到三小时', 60],
+  ] as const)('时间段里也能写约数，照少的算：%s', (text, minutes) => {
+    expect(minutesSaid(text)).toBe(minutes)
+  })
+  it.each([
+    ['一百五', 150], ['一百零五', 105], ['一千五', 1500], ['一千零五', 1005],
+    ['一千二百三', 1230], ['一千二百零三', 1203], ['一两百', 100], ['一两千', 1000],
+  ] as const)('分清省了末位单位和写了零的时长：%s分钟', (words, minutes) => {
+    expect(minutesSaid(words + '分钟')).toBe(minutes)
+  })
+  it('前文的百不并入后面的时长', () => {
+    expect(minutesSaid('百分之百两小时')).toBe(120)
+    expect(minutesSaid('百分之百一百五分钟')).toBe(150)
+    expect(minutesSaid('百分之百一千零五分钟')).toBe(1005)
+  })
   it('自己写的时间也认；一段的照少的算；看不懂、说每天多少的，当没说', () => {
     const said = { '3 小时': 180, '3 到 5 小时': 180, '两三个小时': 120, '一个半小时': 90, '半小时': 30, 'half an hour': 30, '一晚上': 240, '两天': 720, '90 分钟': 90, '5 hours': 300, '十几个小时': 600 }
     for (const [text, minutes] of Object.entries(said)) expect(minutesSaid(text), text).toBe(minutes)
@@ -77,6 +97,15 @@ const GAUGE = { blocks: [ask('极限', 10), ask('求导', 30), ask('积分', 40)
 const walk = (title: string, blocks: string[], minutes = 18) => ({ ...lesson(title), depth: 'lost', blocks, minutes })
 
 describe('走一遍', () => {
+  it('自己写四十五分钟，只排得下两块，导师也按这段时间排课', async () => {
+    const it = await start('review', undefined, '高数')
+    await it.use(it.a, 'course_gauge', GAUGE)
+    const { view } = await it.post('/basics', { answers: told('四十五分钟', '没学过，第一次接触') })
+    expect([now(view.course), later(view.course)]).toEqual([['b3', 'b2'], ['b1', 'b4']])
+    await it.post('/gauge/settle')
+    expect((await it.sees(it.a)).text).toContain('They have about 45 minutes in all, about 36 of them for lessons.')
+  })
+
   it('没学过、只有 1 小时：先看单子、自己换一块、照着排课，先放下的写在考前那一页最后', async () => {
     const it = await start('review', undefined, '高数')
     await it.use(it.a, 'course_gauge', GAUGE)

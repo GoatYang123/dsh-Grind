@@ -112,7 +112,7 @@ export declare function logicSweep(p: Params, t: number): {
     path: string;
 };
 type Transistor = ReturnType<typeof network>['devices'][number];
-export declare function gateState(d: Transistor, zh: boolean): "Off" | "导通，接成通路" | "On, in the path" | "导通，串联支路断开" | "On, series path broken" | "关断";
+export declare function gateState(d: Transistor, zh: boolean): "关断" | "Off" | "导通，接成通路" | "On, in the path" | "导通，串联支路断开" | "On, series path broken";
 export declare const logiccmos: import("./definitions.js").LessonLab;
 export {};
 //# sourceMappingURL=silicon-logiccmos.d.ts.map

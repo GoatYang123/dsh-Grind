@@ -175,6 +175,7 @@ describe('界面这边', () => {
       await say('二')
       expect(said).toEqual(['一'])
       expect(made).toHaveLength(1)
+      made[0]!.onended!()
       status = 502
       for (const text of ['三', '四', '五']) await say(text)
       // 第五句没有再去要：连着断了两句，先歇着

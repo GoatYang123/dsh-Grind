@@ -41,7 +41,7 @@ import { openRoom } from './room.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore, type DtutorStore } from './store.js'
 import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME, type Study } from './study.js'
 import { isTutorRunning, promptSession, registerTutorPrompt, type SystemPromptLike } from './tutor/prompt.js'
-import { watchTurns } from './turns.js'
+import { watchStalls, watchTurns } from './turns.js'
 import { createTutorRegistry } from './tutor/tools.js'
 import { hostUpdates } from './update.js'
 
@@ -99,7 +99,7 @@ export async function apply(ctx: Context): Promise<void> {
     onAnswer: (count) => activity?.add('answers', count), title: (id) => study.topic(id)?.title, settled: (...at) => recall?.settled(...at) ?? false,
   }
 
-  ctx.effect(() => watchTurns(ctx, study, desk))
+  for (const watch of [() => watchTurns(ctx, study, desk), () => watchStalls(ctx, (sessionId) => study.active(sessionId) !== undefined)]) ctx.effect(watch)
   const moving = new MoveIn(ctx, study, running)
   moving.start()
   withService(ctx, 'webServer', (target, value) => {

@@ -52,7 +52,7 @@ try {
   await click('[data-dt2-action="confirm-plan"]')
   await click('[data-dt2-open^="l1:"]')
   await waitFor('.dt2-hero-sound', '这一节备好了', 30_000)
-  await click('.dt2-hero-sound')
+  await click('.dt2-hero-sound [data-dt2-listen="mute"]')
   await click('[data-dt2-wb-act="play"]')
   await until(async () => (await ask(`lecture/state?sessionId=${id}--l1`)).tutorRunning, '导师在写后面那一段', signal, 10_000)
   await click('[data-dt2-wb-act="interrupt"]')

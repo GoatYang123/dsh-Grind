@@ -39,7 +39,7 @@ try {
   check('等第一段时，摆着这一节的问题和会讲的几点', (await $('[data-dt2-wb-brief]')).includes('怎么知道平均数差多少') && (await $('[data-dt2-wb-brief]')).includes('抽样分布'))
   check('等待画面不横向滚动', (await both('h1-brief')).length === 0)
   await waitFor('.dt2-hero-sound', '这一节备好了', 20_000)
-  await click('.dt2-hero-sound')
+  await click('.dt2-hero-sound [data-dt2-listen="mute"]')
   await click('[data-dt2-wb-act="play"]')
   await until(async () => (await ask(`lecture/state?sessionId=${id}--l1`)).tutorRunning, '导师在写后面那一段', signal, 10_000)
   await sleep(4000)

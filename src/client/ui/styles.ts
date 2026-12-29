@@ -123,8 +123,10 @@ body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral
 .dt2-choice { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 10px 18px 10px 12px; border: 0; border-radius: 16px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 15px; line-height: 1.5; text-align: left; cursor: pointer; transition: background-color 160ms, box-shadow 160ms, transform 160ms var(--dt2-out), opacity 200ms; }
 .dt2-choice > :last-child { min-width: 0; overflow-wrap: anywhere; }
 .dt2-choice-key { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--dt2-raised); box-shadow: 0 0 0 0.5px var(--dt2-line), 0 1.5px 0 0.5px var(--dt2-line); color: var(--dt2-muted); font-size: 13px; font-weight: 600; transition: background-color 160ms, color 160ms, box-shadow 160ms; }
-.dt2-choice:hover:not(:disabled) { background: var(--dt2-tint-2); }
-.dt2-choice:hover:not(:disabled) .dt2-choice-key { color: var(--dt2-accent-ink); }
+/* 蓝色只给选中的：鼠标指着的加深一点灰。选项里的代码和加粗也不上色，不然没选就有一项跟别的不一样，像在给答案 */
+.dt2-choice[data-near]:not(:disabled, [aria-pressed="true"]) { background: color-mix(in srgb, var(--dt2-text) 7%, var(--dt2-hover)); }
+.dt2-choice[data-near]:not(:disabled, [aria-pressed="true"]) .dt2-choice-key { color: var(--dt2-text); }
+button.dt2-choice .dt2-rich-text code, button.dt2-choice code { padding: 0; background: none; } .dt2-choice :is(b, strong) { font-weight: inherit; }
 .dt2-choice:active:not(:disabled) { transform: scale(0.985); }
 .dt2-choice:disabled { cursor: default; }
 .dt2-choice[data-letter]::after { content: attr(data-letter); flex: none; margin-left: auto; color: var(--dt2-muted); font-size: 13px; font-weight: 650; }

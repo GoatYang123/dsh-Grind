@@ -12,6 +12,8 @@ export declare const headingsOf: (pages: readonly BookPage[], kind: BookKind) =>
 export declare function chaptersOf(pages: readonly BookPage[], bookmarks: readonly Mark[], kind: BookKind, shift?: number, total?: number): Chapter[];
 /** 每页最上面、最下面单独的一个数，多半是印的页码。大多数页都差同一个数才信。 */
 export declare function shiftOf(pages: readonly BookPage[], labels?: readonly string[] | null): number | undefined;
+/** 没有书签的横版 PDF，多半是幻灯片导出来的，拿每张的题目当目录。两页拼一张扫的书也是横的，字要多得多，不算。 */
+export declare function isDeck(pages: readonly BookPage[]): boolean;
 /** 没有几个能读的字的页。 */
 export declare const blankOf: (pages: readonly BookPage[]) => number[];
 //# sourceMappingURL=outline.d.ts.map

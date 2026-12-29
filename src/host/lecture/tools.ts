@@ -26,19 +26,22 @@ import { openRetell } from '../../model/lecture/retell.js'
 import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
 import { modelOf } from '../../model/lecture/physics/registry.js'
 import { CALM_MS, unseen, unshown } from '../../model/lecture/seen.js'
+import { spokenAdvice } from '../../model/lecture/spoken.js'
+import { pacing, stillTheirs } from '../../model/lecture/turns.js'
 import { cardOf, checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
 import type { LectureView, Step } from '../../model/lecture/types.js'
 import type { AskEfforts } from './effort.js'
 import { createListenTool } from './listen-tool.js'
 import { mendAction } from './mend.js'
+import { mixedAsk } from './mix.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { measurements, motionless } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import { discardable } from './store.js'
 import type { LectureStore } from './store.js'
-import { toSpec, unwrap } from './tool-spec.js'
+import { expected, toSpec, unwrap } from './tool-spec.js'
 
 export const TOOL_NAME = 'whiteboard_teach'
 /** 前两次退回重写，第三次开始尽量救。 */
@@ -67,7 +70,7 @@ function tidy(sent: unknown): unknown {
   const [card, notes] = [unwrap(written), unwrap(sheet)]
   return {
     ...raw,
-    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: unwrap(card.words) } : card }),
+    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: unwrap(card.words), ...('see' in card ? { see: unwrap(card.see) ?? undefined } : {}) } : card }),
     ...(wonder == null ? { wonder: undefined } : { wonder: unwrap(wonder) }),
     ...(notes == null ? { notes: undefined } : { notes: typeof notes === 'object' ? Object.fromEntries(Object.entries(notes).map(([key, value]) => [key, unwrap(value)])) : notes }),
     steps: steps.map((step) => {
@@ -108,6 +111,8 @@ export interface TeachRoute {
   ways?(sessionId: string): { way: string | undefined; learn: string | undefined }
   /** 排课时说好这块白板要讲的几个知识点。 */
   points?(board: string): readonly string[]
+  /** 排课时说好讲几分钟、听完要能做到什么。逐项过一遍的复习课没有。 */
+  planned?(board: string): { readonly minutes: number; readonly goal: string } | undefined
   /** 学科和单元只用来消除歧义。 */
   subject?(board: string): (string | undefined)[]
   /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */
@@ -138,7 +143,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
   return {
     name: TOOL_NAME,
     description: TOOL_DESCRIPTION,
-    parameters: { ...parameterSchemaSpecToJsonSchema((toSpec(TeachArgsSchema) as { properties: ParameterSchemaSpec }).properties) },
+    parameters: { ...parameterSchemaSpecToJsonSchema((expected(toSpec(TeachArgsSchema), 'card', 'see') as { properties: ParameterSchemaSpec }).properties) },
     output: {
       schema: { type: 'object', additionalProperties: true },
       render: (_args: unknown, value: unknown) => [{ type: 'text', text: JSON.stringify(value) }],
@@ -226,12 +231,15 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           throw new Error('rejected: pending requests changed while preparing this answer. Nothing was shown. Check the current board and specify replyTo for the request you are answering.')
         }
         const missed = args.missed?.length && inCourse ? missedIn(before, replyTo, args.missed, course) : args.missed
-        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps, lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
+        const { segment, view, discarded } = await store.addSegment(board, { forLecture: before.lecture.createdAt, correction, ...(replyTo !== undefined ? { replyTo } : {}), more: args.more, kind: args.kind, title: args.title, steps: mixedAsk(steps), lost, covers: args.covers, missed, wonder: args.wonder, card: args.card, sheet: args.notes, last: args.last === true, replan: gone })
         // 答完了：下一步起换回这门课原来的推理等级
         efforts?.settle(splitKey(sessionId).sessionId)
         const readings = measurements(steps, onBoard)
         const advice = !calm && [bare, steps === args.steps ? owes : missingAtEnd(steps)].filter(Boolean).join('. ')
         const look = advice && `This part was accepted, but ${advice}.${args.last ? ' Keep the lesson as sent. If asked, use the original example and conditions.' : ' Do that in the next part.'}`
+        const voice = spokenAdvice(steps)
+        const turn = args.kind === 'lesson' && !args.last ? stillTheirs(args.card ?? cardOf(before.segments), before.segments, steps) : undefined
+        const pace = inCourse && args.kind === 'lesson' && !args.last ? pacing(course.planned?.(board), before.segments, steps) : undefined
         failures.delete(sessionId)
         nagged.delete(sessionId)
         return JSON.parse(JSON.stringify({
@@ -241,6 +249,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ...(dropped.length ? { droppedActions: dropped, note: 'These steps had drawings that could not be shown. Lines that pointed at them were replaced by a short notice, and the learner has a button to ask for the picture again. When they ask, draw it in a simpler way, with a new id.' } : {}),
           ...(discarded.length ? { discarded } : {}),
           ...(look ? { look } : {}),
+          ...(voice ? { voice } : {}),
+          ...(turn ? { turn } : {}),
+          ...(pace ? { pace } : {}),
           next: inCourse ? course.hint(sessionId) : nextHint(view),
         })) as Record<string, unknown>
       } catch (error) {

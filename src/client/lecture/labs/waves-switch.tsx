@@ -125,8 +125,8 @@ export function RCSwitch(props:SceneProps){
       <Drag control="time" cx={now} cy={bottom} r={24} value={px=>Math.abs(px-sx)<=3?cut:time(px)} fixed/>
     </>}
     {hide&&<>
-      <Txt x={(x+right)/2} y={mid-10} w={right-x} bold c={blue} text={zh?'在上图标出刚换路时的电压':'Mark the voltage on the upper plot'}/>
-      <Txt x={(x+right)/2} y={mid+18} w={right-x} c={muted} text={zh?'点按或上下拖动 · 也可用方向键':'Tap, drag vertically or use ↑ ↓'}/>
+      <Txt x={(x+right)/2} y={mid-10} w={right-x} bold c={blue} text={m?.choice?(zh?'上图是电容电压':'Top plot · capacitor voltage'):zh?'在上图标出刚换路时的电压':'Mark the voltage on the upper plot'}/>
+      <Txt x={(x+right)/2} y={mid+18} w={right-x} c={muted} text={m?.choice?(zh?'竖线是换路时刻':'Vertical line · switch time'):zh?'点按或上下拖动 · 也可用方向键':'Tap, drag vertically or use ↑ ↓'}/>
       <PlaceOnAxis vertical x={x-5} y={top-8} width={right-x+21} height={base-top+16} zero={base} unit={(top-base)/V}/>
     </>}
     {m?.value!==undefined&&<g data-mark="" pointerEvents="none">

@@ -15,7 +15,7 @@ const readings=(a:Frame)=>[a.current,a.vr,a.vl,a.vc,a.source]
 
 // 等待预测时只接表。电抗为 0 意味着旁路，图上这段就是导线。
 function Meters({p,compact,zh}:SceneProps){
-  const a=phasor(p,0),{w}=space(compact),d=compact?112:166,mid=w/2,y=compact?122:96,base=y+(compact?91:66)
+  const mark=useMark(),a=phasor(p,0),{w}=space(compact),d=compact?112:166,mid=w/2,y=compact?122:96,base=y+(compact?91:66)
   return <g>
     <path d={`M${mid-1.5*d} ${y}V${base}H${mid+1.5*d}V${y}`} stroke={print} strokeWidth={2.3} fill="none"/>
     {[a.ur,a.ul,a.uc].map((u,i)=>{
@@ -41,7 +41,7 @@ function Meters({p,compact,zh}:SceneProps){
       <path d={`M${mid-14} ${base}q7 -16 14 0t14 0`} stroke={blue} strokeWidth={2.4} fill="none"/>
       <Txt x={mid} y={base+45} w={w-30} text={(zh?'电源有效值':'Source RMS')+'  ? V'} c={blue} size={22} bold/>
     </g>
-    <Txt x={mid} y={compact?304:241} w={w-30} text={zh?'在下方标出电源电压表读数':'Mark the source meter reading below'} c={muted}/>
+    <Txt x={mid} y={compact?304:241} w={w-30} text={mark?.choice?(zh?'三块表都读有效值':'The three meters read RMS values'):zh?'在下方标出电源电压表读数':'Mark the source meter reading below'} c={muted}/>
   </g>
 }
 

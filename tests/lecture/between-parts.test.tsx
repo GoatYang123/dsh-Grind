@@ -47,14 +47,16 @@ describe('两段中间', () => {
     await act(async () => { $('.dt2-wb-stage')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })) })
     expect($('[data-dt2-wb-act="hold"]')).toBeNull()
   })
-  it('关了声音就记住：换一节、重新打开，都还是关着的', async () => {
-    const sound = (): string | null => $('.dt2-hero-sound')!.getAttribute('aria-pressed')
+  it('怎么上课选了就记住：换一节、重新打开，都还是那样', async () => {
+    const picked = (): string | null | undefined => $('.dt2-hero-sound [aria-pressed="true"]')?.getAttribute('data-dt2-listen')
     await open([part(1, { last: true })])
-    expect(sound()).toBe('true')
-    await act(async () => { $('.dt2-hero-sound')!.click() })
-    await open([part(7, { last: true })])
-    expect(sound()).toBe('false')
-    act(() => setBoardPrefs({ sound: true }))
+    expect(picked()).toBe('sound')
+    for (const way of ['mute', 'read'] as const) {
+      await act(async () => { $(`.dt2-hero-sound [data-dt2-listen="${way}"]`)!.click() })
+      await open([part(way === 'mute' ? 7 : 8, { last: true })])
+      expect(picked()).toBe(way)
+    }
+    act(() => setBoardPrefs({ sound: true, read: false }))
   })
   it('没人动它，过两三秒自己讲下一段', async () => {
     await open([part(1), part(2, { steps: [{ say: '第二段讲得长一点，讲到一半的时候来看。' }], last: true })])

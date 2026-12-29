@@ -45,7 +45,7 @@ try {
   await click('[data-dt2-open^="l1:"]')
   await waitFor('.dt2-hero-sound', '这一节备好了', 40_000)
   check('现成的回应算错了 200+80=300，退回改对了才上板', JSON.stringify(await ask(`lecture/state?sessionId=${id}--l1`)).includes('200+80=280'))
-  await click('.dt2-hero-sound')
+  await click('.dt2-hero-sound [data-dt2-listen="mute"]')
   await click('[data-dt2-wb-act="play"]')
   const toAsk = async () => { for (let i = 0; i < 40 && !(await $('[data-dt2-wb-ask="open"]')); i += 1) { await sleep(300); await step('just-listen', 'resume', 'next-part', 'skip', 'play') } }
   await toAsk()
@@ -99,7 +99,7 @@ try {
   await click('[data-dt2-open^="l2:"], [data-dt2-lesson="l2"]')
   if (!(await until(() => $('.dt2-hero-sound'), '第二节', signal, 4000).catch(() => null))) await click('[data-dt2-open^="l2:"]')
   await waitFor('.dt2-hero-sound', '第二节备好了', 30_000)
-  check('上一节关了声音，这一节还是关着的', (await all('.dt2-hero-sound', 'aria-pressed'))[0] === 'false')
+  check('上一节关了声音，这一节还是关着的', (await all('.dt2-hero-sound [data-dt2-listen="mute"]', 'aria-pressed'))[0] === 'true')
   await shot('o9-sound')
   check('页面没有报错', (await page.eval(() => window.errs.length)) === 0, await page.eval(() => window.errs.join(' ; ')))
 } catch (error) { broken = error }

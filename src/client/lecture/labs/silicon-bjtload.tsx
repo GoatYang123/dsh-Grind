@@ -116,7 +116,7 @@ export function BjtLoad(props:SceneProps){
     </g>
     <LoadLine a={a} box={box} upper={upper} volts={Math.max(a.vcc,counterpart?.vcc??0)} zh={zh}/>
     <Label x={w*.235} y={h-11} size={18} strong tone={hide?navy:a.region==='off'?muted:a.region==='active'?teal:warm}
-      text={hide?(zh?'标在纵轴上':'Mark the y-axis'):npnName(a.region,zh)} width={w*.45} id="region"/>
+      text={hide?(m?.choice?(zh?'集电极电流':'Collector current'):(zh?'标在纵轴上':'Mark the y-axis')):npnName(a.region,zh)} width={w*.45} id="region"/>
     <Label x={w*.73} y={h-11} size={18} strong tone={blue} text={`IC = ${hide?'?':fmt(a.ic,5)} mA`} width={w*.49} id="output"/>
   </g>
 }

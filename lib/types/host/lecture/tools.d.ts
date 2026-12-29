@@ -28,6 +28,11 @@ export interface TeachRoute {
     };
     /** 排课时说好这块白板要讲的几个知识点。 */
     points?(board: string): readonly string[];
+    /** 排课时说好讲几分钟、听完要能做到什么。逐项过一遍的复习课没有。 */
+    planned?(board: string): {
+        readonly minutes: number;
+        readonly goal: string;
+    } | undefined;
     /** 学科和单元只用来消除歧义。 */
     subject?(board: string): (string | undefined)[];
     /** 学习者带了资料：这几步要用到的书页，和写明第几页以后的步子。 */

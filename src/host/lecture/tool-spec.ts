@@ -25,6 +25,14 @@ export function toSpec(schema: z.ZodType): ValueSchemaSpec {
   return project(z.toJSONSchema(schema) as Record<string, unknown>)
 }
 
+/** 这一栏在格式里写成必填，让模型每次都想一想再填。只是写给它看：真的漏了照样收，不为这个退回。 */
+export function expected(spec: ValueSchemaSpec, ...[key, ...rest]: [string, ...string[]]): ValueSchemaSpec {
+  const { properties } = spec as { properties: ParameterSchemaSpec }
+  const [next, ...more] = rest
+  const inner = next === undefined ? { ...properties[key]!, required: true } : expected(properties[key]!, next, ...more)
+  return { ...spec, properties: { ...properties, [key]: inner } } as ValueSchemaSpec
+}
+
 /** 有的模型会把嵌套的对象写成 JSON 字符串，先还原再检查。 */
 export function unwrap(value: unknown): unknown {
   if (typeof value === 'string' && /^\s*[[{]/.test(value)) { try { return JSON.parse(value) as unknown } catch { return value } }

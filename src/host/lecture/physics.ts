@@ -1,6 +1,7 @@
 import type { Element } from '../../model/lecture/elements.js'
 import type { LectureView, Step } from '../../model/lecture/types.js'
 import { moments } from '../../model/lecture/physics/moments.js'
+import { quizModels } from '../../model/circuit/plan.js'
 import { diagramFacts, rewired } from '../../model/circuit/lesson.js'
 import { experimentFacts, modelOf, studies, settings, stopTime, tuned } from '../../model/lecture/physics/registry.js'
 
@@ -29,7 +30,8 @@ export function modelLine(name: string): string {
     name === 'tcpwindow' && 'loss=0 means no loss. At burst count the first sends. At firstAck and batch check unused slots = min(8, contiguous + window) minus distinct sent. Duplicate ACKs do not advance the cap',
     name === 'descent' && 'start=0 is already the minimum, so nothing moves. Each update multiplies x by (1-rate): below 1 it closes in from one side, from 1 to 2 it crosses and still settles, above 2 it runs away. Below 0.05 six steps barely move. Pick the rates you ask them to try from these ranges, another loss has other thresholds',
     name === 'motion' && 'Constant acceleration continues past rest. For braking, stop at turn (v=0) when it lies inside the time window', stops.length && `at: ${stops.join('/')}`,
-    focus.length && `focus: ${focus.join('/')}`, invitation && `guess: ${invitation}`].filter(Boolean).join(' · ')
+    focus.length && `focus: ${focus.join('/')}`, invitation && `guess: ${invitation}`,
+    quizModels.some(id => id === name) && `quiz lab: ask only this prediction (${study?.forecast?.unit || 'unitless'})`].filter(Boolean).join(' · ')
 }
 
 /** 课程名只消歧。点选与插话都用原上下文，不把学生原文拼进提示。 */

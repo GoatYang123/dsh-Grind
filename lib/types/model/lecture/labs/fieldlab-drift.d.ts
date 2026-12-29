@@ -1,0 +1,40 @@
+import { type Params } from './lab-kit.js';
+export declare const guideSpeed: (p: Params) => number;
+export declare const orbitTime: (p: Params) => number;
+export declare function driftScale(p: Params): {
+    min: number;
+    max: number;
+    step: number;
+    start: number;
+};
+export declare function driftAt(p: Params, t: number): {
+    B: number;
+    E: number;
+    q: number;
+    factor: number;
+    T: number;
+    omega: number;
+    u: number;
+    diff: number;
+    vz: number;
+    turns: number;
+    x: number;
+    y: number;
+    z: number;
+    vx: number;
+    vy: number;
+    gx: number;
+    gy: number;
+    r: number;
+    radius: number;
+    Fe: number;
+    Fbx: number;
+    Fby: number;
+    Fy: number;
+    work: number;
+    speed: number;
+    force: number;
+    kinetic: number;
+};
+export declare const crossdrift: import("./definitions.js").LessonLab;
+//# sourceMappingURL=fieldlab-drift.d.ts.map

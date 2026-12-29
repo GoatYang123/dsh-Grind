@@ -5,6 +5,8 @@ import type {} from '@deepseek-ai/dsh-agent'
 import { delivery, type Desk } from './lecture/desk.js'
 import type { Study } from './study.js'
 
+export { watchStalls } from './stall.js'
+
 /** 课里叫导师的话，和课里的工具：看到它们，就知道这一轮是课的事。 */
 const OUR_SOURCES: ReadonlySet<string> = new Set(['whiteboard-lecture', 'diagnostic-tutor'])
 const OUR_TOOLS = /^(whiteboard|course|tutor)_/

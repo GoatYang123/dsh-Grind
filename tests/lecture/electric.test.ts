@@ -5,7 +5,7 @@ import {gauss} from '../../src/model/lecture/labs/electric-field.js'
 
 it('分清直流、交流和高斯面',()=>topics({
   rcflow:['RC 电路','电容充放电','RC charging'],rlcprobe:['RLC 谐振','series RLC resonance'],
-  currentprobe:['串联电路','并联电路','Kirchhoff’s current law'],gaussball:['高斯定律','两个点电荷','电势','electric potential'],
+  currentprobe:['串联电路','并联电路'],nodewalk:['Kirchhoff’s current law'],gaussball:['高斯定律','两个点电荷','电势','electric potential'],
 },['并联 RLC 电路','电极电势','electric potential energy','遥控 RC 模型']))
 it('RC 两个初态互补，电荷和功率的符号一致',()=>{
   const p=setup('rcflow')

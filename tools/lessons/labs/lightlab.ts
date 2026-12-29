@@ -1,0 +1,103 @@
+import type {Example,Pair} from './cases.js'
+
+export const subject:Pair=['量子光学与统计物理','Quantum optics and statistical physics']
+export const examples:Record<string,Example>={
+  lightcount:{
+    setup:['把单模光场制备成相干态，平均每个脉冲有 2 个光子。每次制备后用理想计数器测一次。空脉冲也记为一次，记 0。蓝线标理论，金柱记频率。',
+      'Prepare one coherent mode afresh for every pulse, with mean photon number 2. An ideal counter records even an empty pulse as a zero. Blue marks theory and gold shows frequency.'],
+    ask:['每次恰好数到 2 个的概率是多少？请在 n = 2 这一列标出来。','Mark the chance of exactly two photons in the n = 2 column.'],
+    lecture:[
+      ['相干态的光子数服从泊松分布。把均值 2 代进去，恰好两个的概率约为 27.07%。第一次的金柱只能在一列里升到顶。','For a coherent state the count is Poisson. At mean two, exactly two occurs with probability about 27.07%. One shot fills just one gold bar.',undefined,'chance'],
+      ['收下八个脉冲。看纸带最右边的读数，再看金柱。前者来自一次测量，后者把八次都算进来了。','Collect eight pulses. The rightmost reading comes from one shot. The bars now account for all eight.','eight','last'],
+      ['测到 512 次，蓝线一直没动。换种子会换一串读数。为什么金柱还不必和蓝线严丝合缝？','At 512 shots the blue rules have stayed fixed. A new seed gives a new record. Why might the bars still miss the rules?','end','rate'],
+      ['均值保持 2，改成数态。所有读数都挤在 2 那一列，方差为零。单靠平均功率分不出这两种光。','Keep the mean at two and switch to a Fock state. Every shot lands on two and the variance vanishes. Mean power alone misses this distinction.','end','variance',{state:1}],
+      ['再换单模热光，点第 0 列。空脉冲占理论分布的三分之一。偶尔出现的大数把平均值拉回 2。','Choose single-mode thermal light and select zero. A third of the probability lies here. Occasional large counts bring the mean back to two.','end','chance',{state:2,bin:0}],
+      ['换成理想压缩真空。光子成对产生，所有奇数列的理论概率都是零。第 1 列空着和恰好没抽到一次，有什么区别？','In ideal squeezed vacuum photons are created in pairs. All odd counts have zero probability. How does this differ from simply missing a rare event?','many','chance',{state:3,bin:1}],
+      ['试着点最右侧。它合并了 10 个及以上的读数。换一组种子，看哪些空列会被填上，哪些一定不会。','Select the far right. It groups ten photons and above. Change the seed and check which empty columns can fill and which must stay empty.','end','rate',{bin:10}],
+    ],
+  },
+  lightnoise:{
+    setup:['平衡零拍每次测一个正交分量。令真空标准差为 0.5。沿 X 压缩，G = 4 表示把 X 方差除以 4，Y 方差乘以 4。传输效率 100%，本振沿 X。',
+      'Balanced homodyne measures one quadrature per shot. Vacuum has standard deviation 0.5. Squeezing with G = 4 divides X variance by four and multiplies Y variance by four. Transmission is perfect. Start along X.'],
+    ask:['此时读数的理论标准差是多少？标在下方的蓝尺上。','Mark the predicted standard deviation on the lower blue scale.'],
+    lecture:[
+      ['先平方再开方。真空方差是 0.25，除以 4 得到 0.0625，标准差是 0.25。金色投影的半宽正好缩到原来一半。','Vacuum variance is 0.25. Divide by four to get 0.0625, then take the square root. The projected half-width is 0.25, half the former width.',undefined,'sigma'],
+      ['停在第一次。短线是一次零拍读数。只用这个数，能不能判断整个分布的宽度？','Return to the first shot. The short tick shows one reading. Could that one value establish the width of a distribution?','first','last'],
+      ['重复制备，比较零均值下的样本均方根和理论标准差。虚线是未经压缩的真空参照。','Repeat on fresh copies. With a known mean of zero, compare the sample RMS to the predicted width. Dashes show vacuum.','end','rms'],
+      ['把本振转到 90°。Y 的标准差升到 1。一个方向测得更准，代价在另一个方向显出来。','Turn the oscillator to 90°. The Y standard deviation rises to one. The cost of a tighter X distribution appears on the other axis.','end','sigma',{angle:90}],
+      ['转到 45°。从椭圆的切点往金轴作垂线。投影方差是两个主轴方差的平均值 0.53125。不能只量射线穿过椭圆的那一截。','At 45°, drop a perpendicular onto gold from each point of support. The variance is the mean of the two variances, 0.53125. The radius along that ray would be too short.','end','variance',{angle:45}],
+      ['回到 X，只让一半的光通过。损耗端口带入真空噪声，所测方差变成 0.15625，已经比先前大了。','Return to X with half transmission. Vacuum enters through the loss port, increasing the variance to 0.15625.','end','variance',{angle:0,eff:50}],
+      ['把透过率调到零。试着再转金色把手，为什么不论方向，标准差都停在 0.5？','Set transmission to zero. Turn the gold handle yourself. Why does the standard deviation stay at 0.5 for every direction?','end','sigma',{eff:0}],
+    ],
+  },
+  lightpairs:{
+    setup:['单发射体的光经过半透镜，送到 A、B 两个探测器。无背景，关联衰减时间 1 ns。零延时处 g² 为 0，离开零点后按指数恢复到 1。用 −1 到 1 ns 的窗统计符合。',
+      'Split light from one emitter between detectors A and B. There is no background. Starting at zero at zero delay, g² returns exponentially to one with a 1 ns time constant. Count pairs between −1 and +1 ns.'],
+    ask:['在零延时的竖线上标出整扇时间窗的平均 g²。','On the zero-delay line, mark the mean g² over the whole gate.'],
+    lecture:[
+      ['窗中心的蓝点是零，两边却都高于零。把蓝线下的面积除以 2 ns，得到金线的高度，约 0.368。','The center is zero, but both sides are above zero. Divide the area under blue by 2 ns. The gold line is about 0.368 high.',undefined,'average'],
+      ['128 个采集块的偶然符合基线为 32 对。除的是期望的偶然对数，所以归一化读数可以大于 1。','The accidental baseline for 128 blocks is 32 pairs. We divide by expected accidentals, so the ratio can exceed one.','many','baseline'],
+      ['把窗宽压到 0.1 ns。理论窗平均降到约 0.0246。计数也少了，少数几个符合就会明显改变实测比值。','Narrow the gate to 0.1 ns. Its predicted mean falls to about 0.0246. Few pairs are collected, so even a handful could shift the observed ratio.','end','average',{gate:.1}],
+      ['窗宽降为零，只能谈点值极限。采到零对、基线也为零，拿这两个零无法估计 g²。','At zero width only a point limit remains. There are no pairs and no baseline. Dividing those two zeros gives no estimate of g².','end','point',{gate:0}],
+      ['恢复 2 ns 的窗。让每路只有 80% 的计数来自信号。两边都来自信号的权重是 0.8 的平方，蓝线中心升到 0.36。','Restore 2 ns. If 80% of each arm is signal, the signal–signal weight is 0.8 squared. The center rises to 0.36.','many','zero',{gate:2,signal:80}],
+      ['去掉背景，换成单偏振热光。此时会聚束，中心点值是 2，窗平均约 1.632，宽窗抹平了一部分尖峰。','Remove background and switch to polarized thermal light. Bunching gives a center value of two. The wide gate blurs this peak to about 1.632.','many','average',{mode:2,signal:100}],
+      ['现在换成相干光。把下方的蓝三角左右拖动，再拉金色把手。窗平均一直是 1，模拟的计数比也一定等于 1 吗？','Switch to coherent light. Slide the lower triangle, then pull the gold gate handle. The mean remains one. Must the simulated count ratio equal one as well?','end','average',{mode:1}],
+    ],
+  },
+  lighthom:{
+    setup:['分束器两边各入射一个单光子。两个高斯波包同频、同时、同偏振，强度标准差 1 ps。分束器无损，反射和透射各占一半。C、D 各测到一个才记为符合。',
+      'Send one photon into each input of a lossless 50:50 splitter. The two Gaussian packets have the same carrier, polarization and arrival time, with RMS intensity width 1 ps. A coincidence means one photon at C and one at D.'],
+    ask:['在零延时的竖线上，标出两个端口各有一个光子的概率。','At zero delay, mark the probability of one photon in each output.'],
+    lecture:[
+      ['两个光子完全不可区分。都反射和都透射这两种途径给出的符合振幅大小相同、符号相反，符合概率降到零。','The photons are indistinguishable. Both reflections and both transmissions contribute equal but opposite amplitudes for a coincidence. They cancel.',undefined,'split'],
+      ['只看一对。两光子同去 C 或同去 D，各占一半的概率。输出的光子总数依然是两个。','Look at just one pair. Both go to C or both to D, each with probability one half. There are still two photons at the output.','first','last'],
+      ['让金色波包晚到 2 ps。时间强度的标准差为 1 ps，模重叠度降到 exp(−1)，符合概率约为 31.61%。','Delay gold by 2 ps. With 1 ps RMS intensity width the mode overlap falls to exp(−1). The coincidence probability is about 31.61%.','many','split',{delay:2}],
+      ['把两个波包重新对齐，但偏振互相垂直。两个输入又能区分了，整条蓝线停在 50%。','Align the pulses again but make the polarizations orthogonal. The inputs are distinguishable and the blue curve sits at 50%.','many','split',{delay:0,angle:90}],
+      ['改成 45°。偏振重叠度是余弦的平方，等于一半。零延时的符合概率恢复到 25%。','Now choose 45°. The squared polarization overlap is one half. The zero-delay coincidence probability is 25%.','many','split',{angle:45}],
+      ['回到相同偏振，改成 70% 反射。两种振幅不再等大。零延时留下 16% 的符合概率，可区分时的基线则是 58%。','Restore identical polarizations and set reflectivity to 70%. The amplitudes no longer match. At zero delay 16% remains, and the distinguishable baseline is 58%.','end','baseline',{angle:0,reflect:70}],
+      ['试着把分光比调回对半，拖动金色波包。若把两束光都拉宽一倍，要多大延时才能回到原先的重叠度？','Restore a balanced splitter and drag gold. If both packets are twice as wide, what delay gives the previous overlap?','end','overlap',{reflect:50,delay:2,sigma:2}],
+    ],
+  },
+  lightrabi:{
+    setup:['从基态出发，以共振驱动 f = 1 MHz 加一个 0.5 μs 的方脉冲。不考虑衰减。圆盘上的箭头是复振幅，右为实轴正向，上为虚轴正向。脉冲结束才测能量。',
+      'Start in the ground state. Apply a resonant 0.5 μs square pulse at f = 1 MHz, with no decay. The arrows show complex amplitudes, real to the right and imaginary up. Measure only after the pulse.'],
+    ask:['脉冲结束时，测到激发态的概率是多少？标在终点竖线上。','Mark the probability of excitation on the vertical line at pulse end.'],
+    lecture:[
+      ['脉冲面积是 2π 乘以 1 再乘以 0.5，正好为 π。激发态箭头指向负虚轴，长为 1，激发概率为 100%。','The pulse area is two pi times one times 0.5, exactly π. The excited amplitude points down the imaginary axis with length one. Excitation is certain.',undefined,'excited'],
+      ['回到脉冲中途。两支箭头都长约 0.707，长度平方各为一半。这时还没有读出能量。','Halfway through the pulse both arrows are about 0.707 long. Each squared length is one half. No energy readout has taken place.','half','ground'],
+      ['把脉冲缩到 0.25 μs，只做一次测量。纸带只会印出 e 或 g 中的一个。','Shorten the pulse to 0.25 μs and measure once. The tape prints either e or g.','first','last',{pulse:.25}],
+      ['每次从基态重新开始，用同样的短脉冲。比较这 512 次的激发频率和蓝线上的 50%。','Start from the ground state each time and apply the same short pulse. Compare the excited fraction from 512 shots with the blue 50% prediction.','end','rate'],
+      ['把脉冲拉到 1 μs。基态箭头指向左边，模长回到了 1。整体多了一个负号，测量布居却和起点相同。','Stretch the pulse to 1 μs. The ground arrow points left and again has unit length. A global minus sign leaves populations unchanged.','pulse','ground',{pulse:1}],
+      ['设失谐为 1 MHz。频率升到约 1.414 MHz，峰值却只剩一半。把脉冲停在 0.5 μs，已经错过第一个峰。','Add 1 MHz detuning. The oscillation frequency rises to about 1.414 MHz but its ceiling falls to one half. A 0.5 μs pulse has passed the first peak.','pulse','ceiling',{pulse:.5,detune:1}],
+      ['移到第一个峰，脉冲约长 0.354 μs。把失谐改成负 1 MHz，观察基态箭头的虚部。只看激发概率能分辨失谐的正负吗？','Move to the first peak at about 0.354 μs. Change detuning to −1 MHz and watch the imaginary part of the ground amplitude. Can the excitation probability alone reveal the sign?','pulse','gi',{pulse:.5/Math.SQRT2,detune:-1}],
+    ],
+  },
+  lightheat:{
+    setup:['12 个独立、可区分的单元各有 0 和 Δ 两个能级。热浴的约化温度 θ = kBT/Δ = 0.5。激发数 K 的理论方差约 1.25992。每单元热容除以 kB 等于这个方差除以 12θ²。',
+      'Twelve independent, distinct sites have energies 0 and Δ. The bath has θ = kBT/Δ = 0.5. Excitation count K has variance about 1.25992. Heat capacity per site in units of kB equals this variance divided by 12θ².'],
+    ask:['在 θ = 0.5 的竖线上标出每个单元的热容 C/(N kB)。','At θ = 0.5, mark the heat capacity per site C/(N kB).'],
+    lecture:[
+      ['分母是 12 乘以 0.25，也就是 3。每个单元的热容约为 0.420 kB。看上方的单元，有多少个正处在高能级？','The denominator is twelve times 0.25, or three. Heat capacity is about 0.420 kB per site. Count the sites on the upper level in this sample.',undefined,'capacity'],
+      ['只抽一次，读到的激发数是整数。单份样本相对自身平均数的方差为零，不能据此说平衡体系没有涨落。','Take one sample. The excitation count is an integer. Its variance about its own sample mean is zero. That tells us little about equilibrium fluctuations.','first','spread'],
+      ['一共 12 个位置，挑两个升到高能级，有 66 种排法。蓝线把这 66 个微观态的概率加起来。','Choose two of the twelve sites for the upper level. There are 66 patterns. The blue mark at two adds all their probabilities.','many','ways'],
+      ['重复到 512 次。金柱是频率，和蓝线比较。实测方差用所有这些激发数一起算。','Collect 512 samples. Compare the gold frequencies with the blue probabilities. The sample variance uses all these counts.','end','spread'],
+      ['把温度升到 θ = 2，激发数方差升到约 2.82。每个单元的热容却降到约 0.059 kB。现在分母大了 16 倍。','Raise θ to two. Count variance rises to about 2.82, yet capacity falls to about 0.059 kB per site. The denominator is sixteen times as large.','end','variance',{temp:2}],
+      ['再看零温极限。各单元都在低能级，能隙让微小的升温很难改变平均能量，热容趋于零。','In the zero-temperature limit all sites occupy the lower level. The gap suppresses the response of mean energy to warming, and heat capacity tends to zero.','end','capacity',{temp:0}],
+      ['拖金点或点「定位热容峰」。峰在 θ 约为 0.417 的地方。把单元数减半，看看总热容和每单元热容各怎么变。','Drag gold or select Find peak. The maximum is near θ = 0.417. Halve the number of sites and compare total capacity with capacity per site.','end','total',{temp:.5}],
+    ],
+  },
+  lightsolid:{
+    setup:['孤立的两块固体 A、B 分别有 2、4 个振子，共享 6 份能量。区分振子，不区分能量量子。把 q 份放入 N 根杆，共有从 q+N−1 个位置中选 q 个的排法。整个体系有 462 种等可能排法。',
+      'Solids A and B have two and four distinct oscillators sharing six identical energy quanta. Distributing q quanta over N posts gives “q+N−1 choose q” patterns. The isolated pair has 462 equally likely patterns.'],
+    ask:['在 qA = 2 这一列标出 A 恰好得到两份能量的概率。','Mark the chance of exactly two quanta in A on the qA = 2 column.'],
+    lecture:[
+      ['A 用两根杆装两份，有 3 种排法。B 用四根杆装四份，有 35 种。两边独立排列，得到 105 种，概率约为 22.73%。上面是一次抽样。','A can arrange two quanta on two posts in three ways. B can arrange four on four posts in 35 ways. The product is 105, giving about 22.73%. Above is one draw.',undefined,'prob'],
+      ['回到指定分配的示例。中间的箭头可以在两块之间移动一份能量。数一数，两边加起来一直有六粒珠。','Return to an example of the selected split. The middle arrows move one quantum between solids. There are always six beads altogether.','start','ways'],
+      ['从 A 移一份给 B。A 有 2 种排法，B 有 56 种，乘出来是 112。它比刚才的 105 大。','Move one quantum from A to B. A has two patterns, B has 56. Their product, 112, exceeds the earlier 105.','start','ways',{bin:1}],
+      ['所以最常见的是 A 得一份。平均数却是两份，因为六个振子地位相同，而 A 占其中两个。','One quantum in A is the most likely split. The mean is two because all six oscillators are equivalent and A contains two of them.','start','mean'],
+      ['改成反复抽取整体系。蓝框仍标一份。上面的珠子是这一次抽到的排法。金柱相邻两列谁更高，会不会随种子而变？','Draw from the whole system repeatedly. The outline still selects one. The beads show the latest draw. Can a change of seed reverse the order of neighboring gold bars?','end','rate'],
+      ['只让 A、B 各保留一个振子。每种分配都只有一种排法，七列的理论概率这才一样。','Reduce each solid to one oscillator. Every split now has exactly one pattern. All seven theoretical probabilities become equal.','many','mode',{na:1,nb:1}],
+      ['恢复原来的振子数。点最右列，六份都归 A。找出它与六份都归 B 的排法数之比，再试着互换振子数。','Restore the original sizes and select the rightmost column. Compare its pattern count, all six in A, with all six in B. Then swap the sizes.','start','ways',{na:2,nb:4,bin:6}],
+    ],
+  },
+}

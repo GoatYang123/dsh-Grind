@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react'
 import { plainMath } from '../../../model/lecture/ink.js'
 import { BLOCK_R, boundsOf, centreOf, corners, endsOf, freeHands, FRAME, grown, labelAt, placesOf, REACH, reach, rectOf, tagsOf, THING_PX, THING_SCALE, turned, wordsOf } from '../../../model/lecture/scene.js'
 import type { Places, Rect, ScenePart, Vec } from '../../../model/lecture/scene.js'
+import { opened } from '../../../model/lecture/solid.js'
 import { ThingArt } from '../../ui/things.js'
 import { spot } from '../circle/spots.js'
 import { domId, isCopy } from '../fold.js'
@@ -26,7 +27,7 @@ const blend = (a: Vec, b: Vec, t: number): Vec => ({ x: mix(a.x, b.x, t), y: mix
 const SOLID: Readonly<Record<string, number>> = { faint: 0.3, gone: 0 }
 const solid = (part: ScenePart | undefined): number => SOLID[part?.look ?? 'plain'] ?? 1
 /** 先画图形，再画线，再画东西，字在最上面。 */
-const ORDER: readonly ScenePart['is'][] = ['shape', 'line', 'block', 'thing', 'box', 'text', 'word']
+const ORDER: readonly ScenePart['is'][] = ['shape', 'solid', 'line', 'dot', 'block', 'thing', 'box', 'text', 'word']
 
 interface State { readonly parts: readonly ScenePart[]; readonly places: Places; readonly tags: ReadonlyMap<string, Vec>; readonly view: Rect; readonly px: number }
 function stateOf(parts: readonly ScenePart[], w: number, h: number): State {
@@ -79,7 +80,7 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
   const steps = item.grows.length
   const plain = (part: ScenePart): ScenePart => ({ ...part, ...(part.text ? { text: plainMath(part.text) } : {}), ...(part.note ? { note: plainMath(part.note) } : {}) })
   const [before, after] = useMemo(() => {
-    const base = item.action.parts.map(plain)
+    const base = item.action.parts.map(plain).flatMap(opened)
     const all = item.grows.map(({ action: { add, change, ...rest } }) => ({ ...rest, add: add?.map(plain), change: change?.map((one) => plain(one as ScenePart)) }))
     const last = all.at(-1)
     const old = last ? all.slice(0, -1).reduce(grown, base) : isCopy(item) ? base : EMPTY
@@ -115,7 +116,9 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
     const look = (grown01 < 0.5 && was ? was : part).look
     const tone = (grown01 < 0.5 && was ? was : part).tone
     const common = { 'data-look': look, 'data-tone': tone, 'data-part': part.id }
-    const quote = part.text ? spots.quote(part.text.replace(/\n/g, ' ')) : undefined
+    // 立体图形上的一条棱，圈到了就叫它「AB」
+    const named = part.text ?? (part.is === 'line' && part.of ? part.id.slice(part.of.length + 1) : undefined)
+    const quote = named ? spots.quote(named.replace(/\n/g, ' ')) : undefined
     if (part.is === 'line') {
       const state = leaving ? before : now
       const spread = new Map([...state.places].map(([id, place]) => [id, { ...place, ...whereIs(id) }]))
@@ -134,8 +137,14 @@ export function SceneCard({ item, player, width, free }: { readonly item: SceneI
       )
     }
     const at = whereIs(part.id)
-    if (!at) return null
+    if (!at || part.is === 'solid') return null
     const c = toPx(at)
+    if (part.is === 'dot') {
+      const way = (leaving ? before : now).places.get(part.id)?.hands[0] ?? -45
+      const beside = reach(c, way, part.of ? 13 : 16)
+      // 立体自己的顶点不点出来，两条棱碰头就看得见；后来取的点才要一个点
+      return <g key={part.id} {...common} opacity={opacity} className="dt2-wb-scene-dot" {...spot(`p${part.id}`, quote ?? '')}>{!part.of && <circle cx={c.x} cy={c.y} r={3.6} />}{said.text && <text className="dt2-wb-scene-aside" x={beside.x} y={beside.y + 5}>{said.text}</text>}</g>
+    }
     if (part.is === 'shape') {
       const r = mix(was?.r ?? part.r ?? 10, part.r ?? 10, p)
       const big = was ? 1 : 0.6 + 0.4 * ease(show)

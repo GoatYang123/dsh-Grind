@@ -426,9 +426,11 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             text: "text";
             line: "line";
             box: "box";
+            dot: "dot";
             shape: "shape";
             block: "block";
             word: "word";
+            solid: "solid";
             thing: "thing";
         }>;
         x: z.ZodOptional<z.ZodNumber>;
@@ -494,6 +496,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             above: "above";
             below: "below";
         }>>;
+        solid: z.ZodOptional<z.ZodEnum<{
+            cuboid: "cuboid";
+            prism: "prism";
+            pyramid: "pyramid";
+        }>>;
+        size: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+        names: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        letters: z.ZodOptional<z.ZodBoolean>;
+        at: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>;
     label: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
@@ -505,9 +516,11 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             text: "text";
             line: "line";
             box: "box";
+            dot: "dot";
             shape: "shape";
             block: "block";
             word: "word";
+            solid: "solid";
             thing: "thing";
         }>;
         x: z.ZodOptional<z.ZodNumber>;
@@ -573,6 +586,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             above: "above";
             below: "below";
         }>>;
+        solid: z.ZodOptional<z.ZodEnum<{
+            cuboid: "cuboid";
+            prism: "prism";
+            pyramid: "pyramid";
+        }>>;
+        size: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+        names: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        letters: z.ZodOptional<z.ZodBoolean>;
+        at: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>>;
     change: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -1034,9 +1056,11 @@ export declare const StepSchema: z.ZodObject<{
                 text: "text";
                 line: "line";
                 box: "box";
+                dot: "dot";
                 shape: "shape";
                 block: "block";
                 word: "word";
+                solid: "solid";
                 thing: "thing";
             }>;
             x: z.ZodOptional<z.ZodNumber>;
@@ -1102,6 +1126,15 @@ export declare const StepSchema: z.ZodObject<{
                 above: "above";
                 below: "below";
             }>>;
+            solid: z.ZodOptional<z.ZodEnum<{
+                cuboid: "cuboid";
+                prism: "prism";
+                pyramid: "pyramid";
+            }>>;
+            size: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+            names: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            letters: z.ZodOptional<z.ZodBoolean>;
+            at: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>;
         label: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
@@ -1113,9 +1146,11 @@ export declare const StepSchema: z.ZodObject<{
                 text: "text";
                 line: "line";
                 box: "box";
+                dot: "dot";
                 shape: "shape";
                 block: "block";
                 word: "word";
+                solid: "solid";
                 thing: "thing";
             }>;
             x: z.ZodOptional<z.ZodNumber>;
@@ -1181,6 +1216,15 @@ export declare const StepSchema: z.ZodObject<{
                 above: "above";
                 below: "below";
             }>>;
+            solid: z.ZodOptional<z.ZodEnum<{
+                cuboid: "cuboid";
+                prism: "prism";
+                pyramid: "pyramid";
+            }>>;
+            size: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+            names: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            letters: z.ZodOptional<z.ZodBoolean>;
+            at: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
         change: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
@@ -1225,8 +1269,8 @@ export declare const MAX_STEPS: {
 export declare const CardSchema: z.ZodObject<{
     kind: z.ZodOptional<z.ZodEnum<{
         solve: "solve";
-        keep: "keep";
         past: "past";
+        keep: "keep";
         idea: "idea";
         make: "make";
     }>>;
@@ -1269,8 +1313,8 @@ export declare const TeachArgsSchema: z.ZodObject<{
     card: z.ZodOptional<z.ZodObject<{
         kind: z.ZodOptional<z.ZodEnum<{
             solve: "solve";
-            keep: "keep";
             past: "past";
+            keep: "keep";
             idea: "idea";
             make: "make";
         }>>;
@@ -1719,9 +1763,11 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     text: "text";
                     line: "line";
                     box: "box";
+                    dot: "dot";
                     shape: "shape";
                     block: "block";
                     word: "word";
+                    solid: "solid";
                     thing: "thing";
                 }>;
                 x: z.ZodOptional<z.ZodNumber>;
@@ -1787,6 +1833,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     above: "above";
                     below: "below";
                 }>>;
+                solid: z.ZodOptional<z.ZodEnum<{
+                    cuboid: "cuboid";
+                    prism: "prism";
+                    pyramid: "pyramid";
+                }>>;
+                size: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+                names: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                letters: z.ZodOptional<z.ZodBoolean>;
+                at: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>;
             label: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>, z.ZodObject<{
@@ -1798,9 +1853,11 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     text: "text";
                     line: "line";
                     box: "box";
+                    dot: "dot";
                     shape: "shape";
                     block: "block";
                     word: "word";
+                    solid: "solid";
                     thing: "thing";
                 }>;
                 x: z.ZodOptional<z.ZodNumber>;
@@ -1866,6 +1923,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     above: "above";
                     below: "below";
                 }>>;
+                solid: z.ZodOptional<z.ZodEnum<{
+                    cuboid: "cuboid";
+                    prism: "prism";
+                    pyramid: "pyramid";
+                }>>;
+                size: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
+                names: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                letters: z.ZodOptional<z.ZodBoolean>;
+                at: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>>;
             change: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;

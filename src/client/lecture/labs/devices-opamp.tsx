@@ -39,7 +39,7 @@ function Transfer({a,box,zh,bound}:{a:Amp;box:Layout;zh:boolean;bound:number}){
   const range=mark?12:1.6*bound,axis=axes(box,-4,4,-range,range),{X,Y,l,r,u,b}=axis
   const {gain,limit,knee,vin,output}=a,x=X(vin),y=Y(output),c=a.clipped?warm:teal
   const q=Math.min(knee,4),end=Math.min(range/gain,4),tick=mark?12:bound
-  const title=hide?zh?'标出输出电压':'Mark Vo':'G = 1 + Rf/Rg = '+fmt(gain)
+  const title=hide?mark?.choice?'Vo = ?':zh?'标出输出电压':'Mark Vo':'G = 1 + Rf/Rg = '+fmt(gain)
   return <g>
     <Guide x={X(0)} u={X(0)} y={u} v={b} color={muted} width={1.1}/>
     <Axes axis={axis} xTicks={[-4,-2,2,4]} yTicks={[-tick,0,tick]} xTitle="Vin (V)" yTitle="Vo (V)" subtitle={title}/>
@@ -61,12 +61,12 @@ function Transfer({a,box,zh,bound}:{a:Amp;box:Layout;zh:boolean;bound:number}){
 
 export function OpAmp(props:SceneProps){
   const {p,t,zh,counterpart}=props,box=layout(props),{cw,w,h,dy}=box
-  const hide=waitingForMark(useMark()),a=amplifier(p,hide?6:t)
+  const mark=useMark(),hide=waitingForMark(mark),a=amplifier(p,hide?6:t)
   const estimate=zh?`线性外推 ${voltage(a.linear)}`:`Estimate ${voltage(a.linear)}`
   return <g>
     <g transform={`translate(0 ${dy})`}><Circuit a={a} w={cw} zh={zh} hide={hide}/></g>
     <Transfer a={a} box={box} zh={zh} bound={Math.max(a.limit,counterpart?.limit??0)}/>
-    {hide?<Label x={w/2} y={h-11} width={w-15} text={zh?'在蓝色竖线上标出你的预测':'Place your mark on the blue vertical line'} size={17} tone={blue}/>:
+    {hide?<Label x={w/2} y={h-11} width={w-15} text={mark?.choice?(zh?'蓝线对应这个输入电压':'Blue line · given input'):zh?'在蓝色竖线上标出你的预测':'Place your mark on the blue vertical line'} size={17} tone={blue}/>:
       <g>
         <Label x={w*.25} y={h-11} width={w*.47} text={estimate} size={18} id="target"/>
         <Label x={w*.752} y={h-11} width={w*.47} text={ampRegion(a,zh)+' · ΔV '+voltage(a.error)} size={18}
