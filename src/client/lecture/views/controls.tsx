@@ -112,7 +112,12 @@ export function Tune({ player, view, sound, locale, onSound, shared = false, tun
   const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!open) return undefined
-    const away = (event: PointerEvent): void => { if (!root.current?.contains(event.target as Node)) setOpen(false) }
+    const away = (event: PointerEvent): void => {
+      // 声音工坊是挂在 body 上的模态框，里面的点击不算「点到面板外面」。
+      const target = event.target as Element | null
+      if (target?.closest?.('[data-dt2-voice-studio], .dt2-vs-backdrop')) return
+      if (!root.current?.contains(target)) setOpen(false)
+    }
     const escape = (event: globalThis.KeyboardEvent): void => { if (event.key === 'Escape') setOpen(false) }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape)

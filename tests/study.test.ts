@@ -1,6 +1,7 @@
 /** 两种模式：装上整个插件，从接口开课、出题、切换，看导师实际拿到哪套规则和工具。 */
 import { HEAR_PREFIX } from '../src/host/lecture/dictate.js'
 import { VOICE_PREFIX } from '../src/host/lecture/speech.js'
+import { STUDIO_PREFIX } from '../src/model/lecture/voice-studio.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -116,7 +117,7 @@ describe('学习模式', () => {
 
   it('没登录的请求一律拒绝', async () => {
     const { routes } = await boot()
-    expect(routes.map(({ path, auth }) => [path, auth])).toEqual([[STUDY_PREFIX, 'required'], [VOICE_PREFIX, 'required'], [HEAR_PREFIX, 'required'], [API_PREFIX, 'required'], [PICTURE_PREFIX, 'required'], [SHARE_PREFIX, 'required'], [LECTURE_PREFIX, 'required'], [BOOK_PREFIX, 'required'], [WEB_PREFIX, 'required'], [COURSE_PREFIX, 'required']])
+    expect(routes.map(({ path, auth }) => [path, auth])).toEqual([[STUDY_PREFIX, 'required'], [VOICE_PREFIX, 'required'], [STUDIO_PREFIX, 'required'], [HEAR_PREFIX, 'required'], [API_PREFIX, 'required'], [PICTURE_PREFIX, 'required'], [SHARE_PREFIX, 'required'], [LECTURE_PREFIX, 'required'], [BOOK_PREFIX, 'required'], [WEB_PREFIX, 'required'], [COURSE_PREFIX, 'required']])
     for (const route of routes) {
       const res = { statusCode: 200, setHeader() {}, end() {} }
       await route.handler({ method: 'GET', url: `${route.path}/topics`, headers: {} } as unknown as IncomingMessage, res as unknown as ServerResponse, undefined)

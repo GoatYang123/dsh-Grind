@@ -94,6 +94,14 @@ There are three teaching styles. All of them lead up to things first and teach t
 
 You can write your own request instead, and switch partway through. The change applies to whatever hasn't been prepared yet.
 
+### Voice Studio: clone a voice from an MP3
+
+Open **Voice Studio** from the whiteboard sound settings, import 3–15 seconds of clear speech (MP3, WAV, M4A, FLAC or OGG), and train a private voice on this computer with Qwen3-TTS-12Hz-1.7B-Base (about 4.3 GB) and CUDA PyTorch. Audio, reference text and results stay on this computer. “Training” here builds a local voice profile — audio cleanup, reference transcription, speaker embedding and a clone prompt — without changing the base model weights. It needs an NVIDIA GPU and a prepared local environment, and reuses an existing `sweetheart` setup when present.
+
+The second tab links to Alibaba Cloud Bailian voice cloning: sign-in, creating a cloud-cloned voice and topping up all happen on Alibaba Cloud in a new tab. The plugin never handles your password, payment details or API key. Local open-source Qwen3-TTS and Bailian cloud cloning are separate services; Bailian's current official supported-model list does not include open-source Qwen3-TTS, and cloud voices do not appear in the local list automatically.
+
+Setup, storage layout, endpoints and limitations are in [docs/voice-studio.md](docs/voice-studio.md) (Chinese).
+
 ### Other things it does
 
 - Puts a real photo on the board when that helps (a snowflake, for example), with author and source.
@@ -152,6 +160,7 @@ The plugin is free. Questions, planning, lessons and answers run on the model yo
 You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
+- Voice Studio's local voices are free to use, but need your own NVIDIA GPU, CUDA PyTorch and the ~4.3 GB Qwen3-TTS model. Alibaba Cloud voice cloning is a separate paid cloud service; the plugin only opens the official pages, and you decide there whether to sign up and top up.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
 - DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). Each currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
@@ -163,7 +172,7 @@ They stay on your computer. I don't receive any of it.
 
 Opening the home page checks npm for the plugin version, falling back to npmmirror if needed. This check sends no topic, books or learning records. Reading a public link connects directly to the website. Paid searches and page requests send the query or URL shown next to the button to DeepSeek.
 
-What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
+What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; if you teach out loud without a local transcription model, so does your speech. With a Voice Studio local voice, imported audio, reference text and synthesized results stay on your computer and are not uploaded. Alibaba Cloud links open the official site in a new tab; sign-in and payment are handled there. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
 
 **Can it read scanned books or phone photos?**
 

@@ -37,7 +37,8 @@
     "README.md",
     "LICENSE",
     "NOTICE",
-    "licenses/CC-BY-NC-SA-4.0.txt"
+    "licenses/CC-BY-NC-SA-4.0.txt",
+    "voice_runtime"
   ],
   "dsh": {
     "bundle": {

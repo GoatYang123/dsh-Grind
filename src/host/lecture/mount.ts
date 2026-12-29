@@ -18,11 +18,17 @@ import { registerPictureHttp } from './pictures-tool.js'
 import { wake } from './prompt.js'
 import { registerShareHttp } from './share.js'
 import { registerVoiceHttp } from './speech.js'
+import { registerVoiceStudioHttp } from './voice-studio-http.js'
+import { VoiceStudio } from './voice-studio.js'
 
-/** 出声的和听声的：导师念课文，和学习者开口讲。 */
+/** 出声的和听声的：导师念课文、本机 Qwen3-TTS 音色工坊，和学习者开口讲。 */
 export function registerSoundHttp(ctx: Context, server: WebServerLike): () => void {
-  const disposers = [registerVoiceHttp(ctx, server), registerHearHttp(ctx, server)]
-  return () => { for (const dispose of disposers) dispose() }
+  const studio = new VoiceStudio()
+  const disposers = [registerVoiceHttp(ctx, server, studio), registerVoiceStudioHttp(server, studio), registerHearHttp(ctx, server)]
+  return () => {
+    for (const dispose of disposers) dispose()
+    void studio.dispose()
+  }
 }
 
 export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, desk, course, pictures, efforts, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {

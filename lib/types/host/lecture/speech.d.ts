@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { WebServerLike } from '../http.js';
 import { guarded } from '../trust-fence.js';
+import type { VoiceStudio } from './voice-studio.js';
 export declare const VOICE_PREFIX = "/diagnostic-tutor/voice";
 /** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
 export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed';
@@ -27,6 +28,8 @@ export declare class Speech {
     constructor(keys: Keys, send?: typeof fetch, dir?: string, againMs?: number);
     speak(text: string, voice: string): Promise<Buffer>;
 }
-export declare function createVoiceHandler(speech: Speech): ReturnType<typeof guarded>;
-export declare const registerVoiceHttp: (ctx: Context, server: WebServerLike) => (() => void);
+/** 本机音色用 `studio.speak` 合成；不传就只支持 DeepSeek 的两种云端口音。 */
+export type LocalSpeak = (id: string, text: string) => Promise<Buffer>;
+export declare function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined): ReturnType<typeof guarded>;
+export declare const registerVoiceHttp: (ctx: Context, server: WebServerLike, studio?: VoiceStudio) => (() => void);
 //# sourceMappingURL=speech.d.ts.map

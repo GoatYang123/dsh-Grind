@@ -7,7 +7,7 @@ import type { Desk } from './desk.js';
 import type { AskEfforts } from './effort.js';
 import type { HttpDeps } from './http.js';
 import type { Pictures } from './pictures.js';
-/** 出声的和听声的：导师念课文，和学习者开口讲。 */
+/** 出声的和听声的：导师念课文、本机 Qwen3-TTS 音色工坊，和学习者开口讲。 */
 export declare function registerSoundHttp(ctx: Context, server: WebServerLike): () => void;
 export declare function registerLectureHttp(ctx: Context, server: WebServerLike, { study, desk, course, pictures, efforts, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
     readonly study: Study;

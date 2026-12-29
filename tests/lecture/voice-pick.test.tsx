@@ -26,7 +26,11 @@ afterEach(async () => {
 const show = async (ready: boolean, voice: string): Promise<{ label: string | undefined; locked: boolean[]; hint: string | null | undefined }> => {
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, ready })))
   setBoardPrefs({ voice })
-  await act(async () => { root.render(<VoicePick locale="zh" />) })
+  await act(async () => {
+    root.render(<VoicePick locale="zh" />)
+    // 声音工坊的音色列表也在这时加载；等它落定，避免测试结束后才更新状态。
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
   const group = [...box.querySelectorAll('optgroup')].at(-1)
   return { label: group?.label, locked: [...(group?.querySelectorAll('option') ?? [])].map((one) => one.disabled), hint: box.querySelector('small')?.textContent }
 }

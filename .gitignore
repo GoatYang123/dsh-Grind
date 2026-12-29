@@ -8,6 +8,8 @@ lib/
 
 .DS_Store
 *.log
+__pycache__/
+*.pyc
 
 
 # M1 逐会话记录和截图

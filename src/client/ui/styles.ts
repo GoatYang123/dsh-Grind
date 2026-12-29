@@ -4,7 +4,7 @@
  * - 中性色、蓝色和阴影都取宿主的主题变量，跟着深浅色变；宿主没给时用同样的数值兜底。
  * - 宿主之外只加四支「马克笔」（珊瑚、琥珀、青、绿），用在板书、封面和知识点状态上，不用在普通按钮上。
  */
-const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard', 'return']
+const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard', 'return', 'vs']
 const each = (prefix = ''): string => ROOTS.map((name) => `${prefix}.dt2-${name}`).join(', ')
 
 /** 封面周围的颜色，跟画里的底色走：底色两档、字的颜色。 */
@@ -82,9 +82,9 @@ ${each('body[data-ds-dark-theme] ')} {
   --dt2-lift-2: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 12px 32px -8px rgba(0, 0, 0, 0.5);
   --dt2-lift-3: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 24px 56px -16px rgba(0, 0, 0, 0.7);
 }
-.dt2-home *, .dt2-shell .dt2-bar *, .dt2-board *, .dt2-wb-root *, .dt2-toolcard *, .dt2-wb-toolcard * { box-sizing: border-box; }
+.dt2-home *, .dt2-shell .dt2-bar *, .dt2-board *, .dt2-wb-root *, .dt2-toolcard *, .dt2-wb-toolcard *, .dt2-vs * { box-sizing: border-box; }
 :is(.dt2-home, .dt2-board-col, .dt2-mirror, .dt2-hero, .dt2-wb-board, .dt2-map-panel) { scrollbar-width: thin; scrollbar-color: var(--dsw-alias-scrollbar-bg-l1, rgba(127, 127, 127, 0.35)) transparent; }
-.dt2-home ::selection, .dt2-board ::selection, .dt2-wb-root ::selection { background: var(--dt2-tint-line); }
+.dt2-home ::selection, .dt2-board ::selection, .dt2-wb-root ::selection, .dt2-vs ::selection { background: var(--dt2-tint-line); }
 
 /* 按钮：默认是安静的浅底，每一屏只有一个蓝色的主按钮 */
 .dt2-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--dt2-out), background-color 160ms, color 160ms, box-shadow 200ms; }
@@ -102,7 +102,7 @@ ${each('body[data-ds-dark-theme] ')} {
 .dt2-btn-icon { width: 34px; padding: 0; }
 .dt2-btn-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; color: var(--dt2-accent-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .dt2-btn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-:is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard) :is(button, input, select, textarea, summary, a, [tabindex="0"]):focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: 2px; }
+:is(.dt2-home, .dt2-shell, .dt2-mirror, .dt2-wb-root, .dt2-toolcard, .dt2-wb-toolcard, .dt2-vs) :is(button, input, select, textarea, summary, a, [tabindex="0"]):focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: 2px; }
 
 .dt2-input { width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 14px; line-height: 1.5; transition: background-color 160ms, box-shadow 160ms; }
 .dt2-input:focus { background: var(--dt2-raised); box-shadow: 0 0 0 1.5px var(--dt2-accent); outline: none; }

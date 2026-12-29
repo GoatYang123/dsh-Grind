@@ -15,8 +15,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 
 import { CLOUD_VOICES } from '../../model/lecture/timing.js'
+import { LOCAL_VOICE_CHOICE, localVoiceId } from '../../model/lecture/voice-studio.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
+import { StudioError } from './voice-import.js'
+import type { VoiceStudio } from './voice-studio.js'
 
 export const VOICE_PREFIX = '/diagnostic-tutor/voice'
 const ENDPOINT = 'https://api.deepseek.com/v1/tools/tts'
@@ -26,7 +29,7 @@ const KEEP_BYTES = 300 * 1024 * 1024
 const AGAIN_MS = 500
 const LOG = 'trouble.log'
 const LOG_LINES = 200
-const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.enum(CLOUD_VOICES) })
+const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.union([z.enum(CLOUD_VOICES), z.string().regex(LOCAL_VOICE_CHOICE)]) })
 
 /** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
 export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed'
@@ -148,7 +151,10 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   try { return JSON.parse(text) as unknown } catch { return undefined }
 }
 
-export function createVoiceHandler(speech: Speech): ReturnType<typeof guarded> {
+/** 本机音色用 `studio.speak` 合成；不传就只支持 DeepSeek 的两种云端口音。 */
+export type LocalSpeak = (id: string, text: string) => Promise<Buffer>
+
+export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)) }
   return guarded(async (req, res) => {
     const route = `${req.method ?? 'GET'} ${new URL(req.url ?? '/', 'http://127.0.0.1').pathname.replace(VOICE_PREFIX, '')}`
@@ -156,6 +162,23 @@ export function createVoiceHandler(speech: Speech): ReturnType<typeof guarded> {
     if (route !== 'POST /speak') return json(res, 404, { ok: false, error: { code: 'not-found' } })
     const parsed = Speak.safeParse(await readJson(req))
     if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+    const localId = localVoiceId(parsed.data.voice)
+    if (localId !== undefined) {
+      if (!local) return json(res, 502, { ok: false, error: { code: 'local-failed' } })
+      try {
+        const wav = await local(localId, parsed.data.text)
+        res.statusCode = 200
+        res.setHeader('content-type', 'audio/wav')
+        res.setHeader('content-length', String(wav.length))
+        res.setHeader('cache-control', 'no-store')
+        res.setHeader('x-voice-id', `local:${localId}`)
+        res.end(wav)
+      } catch (error) {
+        const code = error instanceof StudioError && (error.code === 'local-missing' || error.code === 'local-busy' || error.code === 'local-failed') ? error.code : 'local-failed'
+        json(res, code === 'local-busy' ? 503 : 502, { ok: false, error: { code } })
+      }
+      return
+    }
     try {
       const wav = await speech.speak(parsed.data.text, parsed.data.voice)
       res.statusCode = 200
@@ -168,5 +191,10 @@ export function createVoiceHandler(speech: Speech): ReturnType<typeof guarded> {
     }
   })
 }
-export const registerVoiceHttp = (ctx: Context, server: WebServerLike): (() => void) =>
-  server.register({ kind: 'prefix', path: VOICE_PREFIX, auth: 'required', handler: createVoiceHandler(new Speech(apiKey(ctx))) })
+export const registerVoiceHttp = (ctx: Context, server: WebServerLike, studio?: VoiceStudio): (() => void) =>
+  server.register({
+    kind: 'prefix',
+    path: VOICE_PREFIX,
+    auth: 'required',
+    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined),
+  })

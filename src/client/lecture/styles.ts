@@ -5,8 +5,8 @@ import { JOT_STYLES } from './styles-jot.js'
 import { SCENE_STYLES } from './styles-scene.js'
 import { LAB_STYLES } from './physics/styles-lab.js'
 import { TERM_STYLES } from './styles-terms.js'
+import { VOICE_STUDIO_STYLES } from './styles-voice.js'
 const MONO = 'var(--ds-font-family-code, ui-monospace, "SF Mono", Menlo, Consolas), monospace'
-
 /** 只有白板自己的规则，给已经带了 `UI_STYLES` 的页面用；重复加载会盖掉那一页自己的样式。 */
 export const BOARD_STYLES = SCENE_STYLES + TERM_STYLES + LAB_STYLES + ASK_STYLES + JOT_STYLES + `
 .dt2-wb-root { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; container: dt2-wb / inline-size; }
@@ -395,5 +395,5 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
   .dt2-wb-ask { padding: 18px 16px; }
   .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
 }
-`
+` + VOICE_STUDIO_STYLES
 export const STYLES = UI_STYLES + BOARD_STYLES

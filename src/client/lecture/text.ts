@@ -4,6 +4,7 @@ import { jotEn, jotZh } from './jot-text.js'
 import { liveEn, liveZh } from './live-text.js'
 import { pauseEn, pauseZh } from './pause-text.js'
 import { retellEn, retellZh } from './retell-text.js'
+import { voiceStudioEn, voiceStudioZh } from './studio-text.js'
 import { getLocale, useLocale } from '../text.js'
 
 const zh = {
@@ -33,8 +34,8 @@ const zh = {
   sampleDone: '试听到这里', sampleFacts: '正式上课也是这样：听、举手、答题，都在这块白板上。', sampleHome: '换我说一个主题', sampleBack: '回去等导师备课',
   tune: '声音、语速和字体', size: '字号', sizes: { small: '小', medium: '中', large: '大' }, font: '字体', fontCmu: 'CMU Serif ＋ 宋体', fontSystem: '黑体（和界面一样）', fontOwn: '自己填一个…', fontOwnHint: '本机装着的字体名', flow: '连着讲', step: '一步一停', pace: '节奏', speed: '语速', sound: '声音', soundOn: '开着', soundOff: '静音',
   speaker: '谁来讲', ownVoices: '电脑自带（免费）', autoVoice: '自动挑一个', goodVoice: '音质好', cloudVoices: 'DeepSeek 语音（用你的余额）', cloudLocked: 'DeepSeek 语音（要先填 API Key）', cloudNames: { stella: '海星 · 女声', tide: '暗潮 · 男声' }, tryVoice: '试听一句', stopTrying: '停下', tryLine: '你好，我是你的导师。我们一边画，一边把它弄明白。',
-  ownHint: '在系统设置的「辅助功能」里能下载更自然的嗓音，下好就会出现在这里。', cloudHint: '从你的 DeepSeek 余额里扣，一节课大约几毛钱。念过的会先存着，马上重听不再花钱。', changeVoice: '换个声音',
-  cloudTrouble: { 'no-account': '还没有 DeepSeek 的 API Key，先用电脑自带的声音。', 'no-balance': 'DeepSeek 余额不够了，先用电脑自带的声音。', busy: 'DeepSeek 语音现在有点忙，先用电脑自带的声音，过一会儿自动再试。', offline: '刚才没连上 DeepSeek 语音，像是网络断了一下。先用电脑自带的声音，马上自动再试。', failed: 'DeepSeek 那边刚才出了点错，先用电脑自带的声音，马上自动再试。' },
+  ownHint: '在系统设置的「辅助功能」里能下载更自然的嗓音，下好就会出现在这里。', cloudHint: '从你的 DeepSeek 余额里扣，一节课大约几毛钱。念过的会先存着，马上重听不再花钱。', localHint: '在你这台电脑上用 Qwen3-TTS 合成，不上传文字，也不花钱。第一次合成要先把模型载入显卡。', changeVoice: '换个声音',
+  cloudTrouble: { 'no-account': '还没有 DeepSeek 的 API Key，先用电脑自带的声音。', 'no-balance': 'DeepSeek 余额不够了，先用电脑自带的声音。', busy: 'DeepSeek 语音现在有点忙，先用电脑自带的声音，过一会儿自动再试。', offline: '刚才没连上 DeepSeek 语音，像是网络断了一下。先用电脑自带的声音，马上自动再试。', failed: 'DeepSeek 那边刚才出了点错，先用电脑自带的声音，马上自动再试。', 'local-missing': '这个本地音色现在用不了，先用电脑自带的声音。到声音工坊看看，或换一个声音。', 'local-busy': '本机 Qwen3-TTS 正在忙着合成，先用电脑自带的声音，过一会儿自动再试。', 'local-failed': '本机 Qwen3-TTS 刚才没合成成功，先用电脑自带的声音，马上自动再试。' },
   photos: '真实图片', photosOn: '可以找', photosOff: '不要', photosHint: '导师会用几个英文词去维基百科找图，你写的话不会发出去。对以后讲的课生效。', photoSource: '出处', photoLost: '这张图没读出来', photoSearching: '正在找一张真实的照片…', photoFound: (count: number) => `找到 ${count} 张照片，挑合适的贴上白板`, photoNone: '没找到合适的照片，改用画的讲',
   share: '存成文件，发给别人', sharing: '正在做文件…', shareMade: '文件做好了。用电脑上的浏览器打开就能听，不用装 DSH。', shareFailed: '文件没做成，请再试一次。',
   shareHint: '文件里有导师讲的内容和图片。你的回答和提问不会放进去，但导师讲课时提到你的话会留着。',
@@ -43,7 +44,7 @@ const zh = {
   noVoice: '现在用不了语音，先用字幕讲。', follow: '回到正在讲的地方', followEnd: '回到最后',
   part: (n: number, step: number, total: number) => `第 ${n} 段 ${step}/${total}`, failed: '没有成功，请再试一次。', loadFailed: '白板没打开', loadFailedHint: '讲过的内容都还在，再试一次就好。', retry: '重试',
   card: (title: string) => `写在白板上了：${title}`, cardAnswer: (title: string) => `在白板上回答你：${title}`, cardFix: (title: string) => `在白板上更正了：${title}`, cardBusy: '正在写板书…', cardFailed: '这段板书写得不对，导师正在重写', openBoard: '去白板看',
-  live: liveZh, ...circleZh, ...jotZh, ...pauseZh, ...retellZh,
+  live: liveZh, ...circleZh, ...jotZh, ...pauseZh, ...retellZh, voiceStudio: voiceStudioZh,
 }
 export type Copy = typeof zh
 const en: Copy = {
@@ -73,8 +74,8 @@ const en: Copy = {
   sampleDone: 'That was the sample', sampleFacts: 'Real lessons work the same way: listen, raise your hand, and answer on this board.', sampleHome: 'Name my own topic', sampleBack: 'Back to my lesson',
   tune: 'Sound, speed and type', size: 'Text size', sizes: { small: 'S', medium: 'M', large: 'L' }, font: 'Font', fontCmu: 'CMU Serif', fontSystem: 'Same as the app', fontOwn: 'Another font…', fontOwnHint: 'Name of an installed font', flow: 'Continuous', step: 'Step by step', pace: 'Pace', speed: 'Speed', sound: 'Sound', soundOn: 'On', soundOff: 'Muted',
   speaker: 'Voice', ownVoices: 'On this computer (free)', autoVoice: 'Pick one for me', goodVoice: 'better quality', cloudVoices: 'DeepSeek speech (uses your balance)', cloudLocked: 'DeepSeek speech (needs an API key)', cloudNames: { stella: 'Stella · female', tide: 'Tide · male' }, tryVoice: 'Play a sample', stopTrying: 'Stop', tryLine: 'Hi, I am your tutor. Let us draw it out and make sense of it.',
-  ownHint: 'You can download more natural voices under Accessibility in System Settings. They will show up here.', cloudHint: 'Charged to your DeepSeek balance, a few cents per lesson. Lines already spoken are kept for a while, so hearing them again is free.', changeVoice: 'Change the voice',
-  cloudTrouble: { 'no-account': 'There is no DeepSeek API key yet, so this uses a voice on your computer.', 'no-balance': 'Your DeepSeek balance is too low, so this uses a voice on your computer.', busy: 'DeepSeek speech is busy. Using a voice on your computer for now; it will try again by itself.', offline: 'Could not reach DeepSeek speech, the network may have dropped. Using a voice on your computer; it will try again by itself.', failed: 'DeepSeek speech ran into an error. Using a voice on your computer; it will try again by itself.' },
+  ownHint: 'You can download more natural voices under Accessibility in System Settings. They will show up here.', cloudHint: 'Charged to your DeepSeek balance, a few cents per lesson. Lines already spoken are kept for a while, so hearing them again is free.', localHint: 'Synthesized on this computer with Qwen3-TTS. No text is uploaded and there is no per-use charge. The first line loads the model into the GPU.', changeVoice: 'Change the voice',
+  cloudTrouble: { 'no-account': 'There is no DeepSeek API key yet, so this uses a voice on your computer.', 'no-balance': 'Your DeepSeek balance is too low, so this uses a voice on your computer.', busy: 'DeepSeek speech is busy. Using a voice on your computer for now; it will try again by itself.', offline: 'Could not reach DeepSeek speech, the network may have dropped. Using a voice on your computer; it will try again by itself.', failed: 'DeepSeek speech ran into an error. Using a voice on your computer; it will try again by itself.', 'local-missing': 'This local voice is not available, so a voice on your computer is used. Open Voice Studio or pick another voice.', 'local-busy': 'The local Qwen3-TTS engine is busy. Using a voice on your computer for now; it will try again by itself.', 'local-failed': 'The local Qwen3-TTS engine could not synthesize that line. Using a voice on your computer; it will try again by itself.' },
   photos: 'Real pictures', photosOn: 'Allowed', photosOff: 'Off', photosHint: 'The tutor looks them up on Wikipedia with a few English words. Nothing you write is sent. Applies to parts not prepared yet.', photoSource: 'Source', photoLost: 'This picture could not be loaded', photoSearching: 'Looking for a real picture…', photoFound: (count) => `Found ${count === 1 ? '1 picture' : `${count} pictures`} to choose from`, photoNone: 'No suitable picture, drawing it instead',
   share: 'Save as a file to share', sharing: 'Making the file…', shareMade: 'The file is ready. It opens in a browser on any computer, without DSH.', shareFailed: 'The file could not be made. Please try again.',
   shareHint: 'The file has what the tutor taught and the pictures. Your answers and questions are left out, but anything the tutor said about you while teaching stays in.',
@@ -83,7 +84,7 @@ const en: Copy = {
   noVoice: 'Speech is not available right now, so the lesson uses captions.', follow: 'Back to the current step', followEnd: 'Back to the end',
   part: (n, step, total) => `Part ${n} ${step}/${total}`, failed: 'That did not work. Please try again.', loadFailed: 'The board did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   card: (title) => `On the board: ${title}`, cardAnswer: (title) => `Answered on the board: ${title}`, cardFix: (title) => `Corrected on the board: ${title}`, cardBusy: 'Writing on the board…', cardFailed: 'This part had mistakes; the tutor is rewriting it', openBoard: 'Open the whiteboard',
-  live: liveEn, ...circleEn, ...jotEn, ...pauseEn, ...retellEn,
+  live: liveEn, ...circleEn, ...jotEn, ...pauseEn, ...retellEn, voiceStudio: voiceStudioEn,
 }
 
 export { useLocale }
