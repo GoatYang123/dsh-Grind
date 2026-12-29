@@ -204,6 +204,87 @@ describe('声音工坊 · 阿里云入口', () => {
     await click(box.querySelector('[data-dt2-cloud-use="sweetheart"]'))
     expect(boardPrefs().voice).toBe('bailian:sweetheart')
   })
+
+  it('一键导入向导：复用网关凭据 → 填音色信息 → 试听并导入成功 → 设为声音 → 删除导入的音色', async () => {
+    const cloudId = 'qwen-audio-3.1-tts-flash-sweetheart-6e1d1c8145b24114823798c0d94f09e4'
+    const apiBase = 'https://ws-test.cn-beijing.maas.aliyuncs.com/api/v1'
+    const newCloudId = 'qwen-audio-3.1-tts-flash-myvoice-abcdef123456'
+    const importedVoices: Record<string, unknown>[] = []
+    let importBody: Record<string, unknown> | null = null
+    const gatewayVoice = { id: 'sweetheart', name: '甜心少女', ready: true, provider: 'bailian', mode: 'bailian', source: 'gateway', model: 'qwen-audio-3.1-tts-flash', cloudVoiceId: cloudId }
+    const catalog = () => ({ ok: true, online: true, provider: 'bailian', model: 'qwen-audio-3.1-tts-flash', cloudVoiceId: cloudId, credentials: { available: true, apiBase }, voices: [gatewayVoice, ...importedVoices] })
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const target = String(url)
+      calls.push({ url: target, init })
+      if (target.endsWith('/voice/gateway')) return json(catalog())
+      if (target.endsWith('/voice/cloud-voices/import') && init?.method === 'POST') {
+        importBody = JSON.parse(String(init.body)) as Record<string, unknown>
+        const voice = { id: 'c-1234abcd', name: String(importBody.name), cloudVoiceId: String(importBody.cloudVoiceId), model: String(importBody.model), provider: 'bailian', mode: 'bailian', source: 'imported', ready: true, createdAt: '2026-12-29T10:00:00.000Z' }
+        importedVoices.push(voice)
+        return json({ ok: true, voice, audioBase64: Buffer.from(wav()).toString('base64') })
+      }
+      if (target.endsWith('/voice/cloud-voices/c-1234abcd') && init?.method === 'DELETE') {
+        importedVoices.length = 0
+        return json({ ok: true })
+      }
+      if (target.endsWith('/voice-studio/state')) return json(emptyState())
+      if (target.endsWith('/voice/speak')) return new Response(wav().buffer as ArrayBuffer, { status: 200, headers: { 'content-type': 'audio/wav' } })
+      throw new Error(`unexpected request: ${target}`)
+    }))
+    const field = (scope: ParentNode, label: string): HTMLInputElement => {
+      for (const wrapper of scope.querySelectorAll('label.dt2-vs-field')) {
+        if (wrapper.querySelector('span')?.textContent === label) return wrapper.querySelector('input') as HTMLInputElement
+      }
+      throw new Error(`missing field ${label}`)
+    }
+    const box = await paint(<VoiceStudioPanel onClose={() => {}} initialTab="cloud" />)
+    await waitFor(() => { expect(box.querySelector('[data-dt2-cloud-import-open]')).toBeTruthy(); expect(box.querySelector('[data-dt2-cloud-voice="sweetheart"]')).toBeTruthy() })
+    await click(box.querySelector('[data-dt2-cloud-import-open]'))
+    const dialog = box.querySelector('[role="dialog"]') as HTMLElement
+    await waitFor(() => { expect(dialog.querySelector('[data-dt2-cloud-wizard]')).toBeTruthy() })
+    // 第 1 步：复用本机网关凭据，API 地址已带入
+    expect(dialog.textContent).toContain('已检测到本机网关里保存了百炼 API Key，可以留空直接复用。')
+    expect(field(dialog, '百炼 API Key').value).toBe('')
+    expect(field(dialog, 'API 地址（API Base）').value).toBe(apiBase)
+    await click(dialog.querySelector('[data-dt2-import-next]'))
+    // 第 2 步：填名称、云端音色 ID、合成模型
+    await waitFor(() => { expect(field(dialog, '音色名称')).toBeTruthy() })
+    expect(dialog.textContent).toContain('打开百炼音色复刻控制台')
+    await click(dialog.querySelector('[data-dt2-import-next]'))
+    expect(dialog.textContent).toContain('给这个云端音色起个名字。')
+    await change(field(dialog, '音色名称'), '我的云端新声音')
+    await change(field(dialog, '云端音色 ID'), newCloudId)
+    await change(field(dialog, '合成模型'), 'qwen-audio-3.1-tts-flash')
+    await click(dialog.querySelector('[data-dt2-import-next]'))
+    // 第 3 步：确认信息、默认勾选设为当前声音，提交
+    await waitFor(() => { expect(dialog.querySelector('[data-dt2-import-submit]')).toBeTruthy() })
+    expect(dialog.textContent).toContain('复用本机网关的百炼凭据')
+    expect(dialog.textContent).toContain('我的云端新声音')
+    expect(dialog.textContent).toContain(newCloudId)
+    expect((dialog.querySelector('.dt2-vs-wiz-check input') as HTMLInputElement).checked).toBe(true)
+    await click(dialog.querySelector('[data-dt2-import-submit]'))
+    await waitFor(() => {
+      expect(importBody).toMatchObject({ name: '我的云端新声音', cloudVoiceId: newCloudId, model: 'qwen-audio-3.1-tts-flash', apiBase })
+      expect(importBody && 'apiKey' in importBody).toBe(false)
+      expect(dialog.textContent).toContain('导入成功，试听样音已生成')
+    })
+    expect(boardPrefs().voice).toBe('bailian:c-1234abcd')
+    await click(dialog.querySelector('[data-dt2-import-play]'))
+    await waitFor(() => { expect(FakeAudio.made.some((audio) => audio.src === 'blob:studio-test')).toBe(true) })
+    await click(dialog.querySelector('[data-dt2-import-done]'))
+    // 回到管理列表：新音色出现，标记已导入并正在使用
+    const newCard = dialog.querySelector('[data-dt2-cloud-voice="c-1234abcd"]') as HTMLElement
+    await waitFor(() => { expect(newCard).toBeTruthy(); expect(newCard.textContent).toContain('已导入'); expect(newCard.textContent).toContain('正在用') })
+    expect(newCard.textContent).toContain('我的云端新声音 · 百炼声音复刻')
+    // 删除需要再点一次；删掉正在用的音色会清回自动挑选
+    await click(newCard.querySelector('.dt2-vs-del'))
+    await click(newCard.querySelector('.dt2-vs-confirm'))
+    await waitFor(() => {
+      expect(calls.some((call) => call.url.endsWith('/voice/cloud-voices/c-1234abcd') && call.init?.method === 'DELETE')).toBe(true)
+      expect(dialog.querySelector('[data-dt2-cloud-voice="c-1234abcd"]')).toBeNull()
+    })
+    expect(boardPrefs().voice).toBe('')
+  })
 })
 
 describe('声音工坊 · 本地克隆', () => {

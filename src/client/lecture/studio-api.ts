@@ -1,6 +1,7 @@
 /** 声音工坊的浏览器端请求。所有路径都走同源 `/diagnostic-tutor/voice-studio`，不碰第三方地址。 */
 import { STUDIO_PREFIX } from '../../model/lecture/voice-studio.js'
 import type { LocalVoiceView, StudioState, VoiceImportRequest } from '../../model/lecture/voice-studio.js'
+import type { CloudCredentialsInfo, CloudImportRequest, CloudImportSuccess, CloudVoiceSource } from '../../model/lecture/cloud-voice.js'
 
 export class StudioApiError extends Error {
   constructor(readonly code: string, message: string) {
@@ -14,6 +15,8 @@ export interface CloudGatewayVoice {
   readonly id: string
   readonly name: string
   readonly ready: boolean
+  readonly source: CloudVoiceSource
+  readonly createdAt?: string | undefined
   readonly provider?: string | undefined
   readonly model?: string | undefined
   readonly mode?: string | undefined
@@ -25,10 +28,11 @@ export interface CloudGatewayState {
   readonly provider?: string | undefined
   readonly model?: string | undefined
   readonly cloudVoiceId?: string | undefined
+  readonly credentials: CloudCredentialsInfo
   readonly voices: readonly CloudGatewayVoice[]
 }
 
-const OFFLINE_GATEWAY: CloudGatewayState = { online: false, voices: [] }
+const OFFLINE_GATEWAY: CloudGatewayState = { online: false, credentials: { available: false }, voices: [] }
 
 function gatewayOf(body: unknown): CloudGatewayState {
   if (!body || typeof body !== 'object') return OFFLINE_GATEWAY
@@ -44,17 +48,24 @@ function gatewayOf(body: unknown): CloudGatewayState {
       id,
       name: typeof voice.name === 'string' && voice.name.trim() ? voice.name : id,
       ready: voice.ready === true,
+      source: voice.source === 'imported' ? 'imported' : 'gateway',
+      createdAt: typeof voice.createdAt === 'string' ? voice.createdAt : undefined,
       provider: typeof voice.provider === 'string' ? voice.provider : undefined,
       model: typeof voice.model === 'string' ? voice.model : undefined,
       mode: typeof voice.mode === 'string' ? voice.mode : undefined,
       cloudVoiceId: typeof voice.cloudVoiceId === 'string' ? voice.cloudVoiceId : undefined,
     })
   }
+  const rawCredentials = value.credentials && typeof value.credentials === 'object' ? value.credentials as Record<string, unknown> : {}
   return {
     online: value.online === true,
     provider: typeof value.provider === 'string' ? value.provider : undefined,
     model: typeof value.model === 'string' ? value.model : undefined,
     cloudVoiceId: typeof value.cloudVoiceId === 'string' ? value.cloudVoiceId : undefined,
+    credentials: {
+      available: rawCredentials.available === true,
+      apiBase: typeof rawCredentials.apiBase === 'string' ? rawCredentials.apiBase : undefined,
+    },
     voices,
   }
 }
@@ -76,6 +87,27 @@ export const gatewayState = (): Promise<CloudGatewayState> =>
 /** 网关离线时调用：让宿主启动已有的本机 59765 网关，等它上线后返回新状态。 */
 export const startCloudGateway = (): Promise<CloudGatewayState> =>
   gatewayRequest('/diagnostic-tutor/voice/gateway/start', { method: 'POST' }, 30_000)
+
+/** 一键导入云端音色：宿主会先真实合成试听，成功后才保存。 */
+export async function importCloudVoice(input: CloudImportRequest): Promise<CloudImportSuccess> {
+  const response = await fetch('/diagnostic-tutor/voice/cloud-voices/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify(input),
+    signal: timeoutOf(120_000) as AbortSignal,
+  })
+  if (!response.ok) throw await errorOf(response)
+  return await response.json() as CloudImportSuccess
+}
+
+export async function removeCloudVoice(id: string): Promise<void> {
+  const response = await fetch(`/diagnostic-tutor/voice/cloud-voices/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { accept: 'application/json' },
+    signal: timeoutOf(30_000) as AbortSignal,
+  })
+  if (!response.ok) throw await errorOf(response)
+}
 
 function timeoutOf(ms: number): AbortSignal | undefined {
   return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined

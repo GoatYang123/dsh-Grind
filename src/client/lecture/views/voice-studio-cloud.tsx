@@ -5,10 +5,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { bailianChoice } from '../../../model/lecture/timing.js'
 import { ALIYUN_LINKS } from '../../../model/lecture/voice-studio.js'
 import { Icon } from '../../ui/icons.js'
+import { useLocale } from '../../text.js'
+import { cloudImportText } from '../cloud-import-text.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
-import { gatewayState, startCloudGateway } from '../studio-api.js'
+import { gatewayState, removeCloudVoice, startCloudGateway, StudioApiError } from '../studio-api.js'
 import type { CloudGatewayState, CloudGatewayVoice } from '../studio-api.js'
 import { useText } from '../text.js'
+import { CloudImportWizard } from './voice-studio-cloud-import.js'
 import { ExternalLink } from './voice-studio-parts.js'
 
 const shortId = (id: string): string => (id.length > 28 ? `${id.slice(0, 18)}…${id.slice(-8)}` : id)
@@ -16,12 +19,16 @@ const shortId = (id: string): string => (id.length > 28 ? `${id.slice(0, 18)}…
 export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): ReactNode {
   const copy = useText()
   const s = copy.voiceStudio
+  const locale = useLocale()
+  const w = cloudImportText[locale] ?? cloudImportText.zh
   const { voice: currentVoice } = useBoardPrefs()
   const [gateway, setGateway] = useState<CloudGatewayState | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [playingId, setPlayingId] = useState<string | null>(null)
+  const [wizardOpen, setWizardOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const alive = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const audioUrlRef = useRef<string | null>(null)
@@ -116,6 +123,26 @@ export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): React
     setNotice(s.cloud.setVoice(labelOf(voice)))
   }
 
+  const removeVoice = async (voice: CloudGatewayVoice): Promise<void> => {
+    if (busy) return
+    if (playingId === voice.id) stopPlayback()
+    setBusy(`delete:${voice.id}`)
+    setProblem(null)
+    setNotice(null)
+    try {
+      await removeCloudVoice(voice.id)
+      if (!alive.current) return
+      if (currentVoice === bailianChoice(voice.id)) setBoardPrefs({ voice: '' })
+      setConfirmDelete(null)
+      const next = await gatewayState()
+      if (alive.current) setGateway(next)
+    } catch (error) {
+      if (alive.current) setProblem(error instanceof StudioApiError && error.message ? error.message : w.removeFailed)
+    } finally {
+      if (alive.current) setBusy(null)
+    }
+  }
+
   const cloudActions = [
     { main: ALIYUN_LINKS.login, mainLabel: s.cloud.steps[0]?.action ?? '', kind: 'login', secondary: undefined as string | undefined, secondaryLabel: undefined as string | undefined },
     { main: ALIYUN_LINKS.cloning, mainLabel: s.cloud.steps[1]?.action ?? '', kind: 'clone', secondary: ALIYUN_LINKS.console, secondaryLabel: s.cloud.steps[1]?.secondary },
@@ -135,10 +162,28 @@ export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): React
       <section className="dt2-vs-manage" aria-label={s.cloud.manageTitle} data-dt2-cloud-manage="">
         <div className="dt2-vs-manage-head">
           <div><h4>{s.cloud.manageTitle}</h4><p>{s.cloud.manageHint}</p></div>
-          <button type="button" className="dt2-btn dt2-btn-quiet dt2-vs-gw-refresh" onClick={() => { void loadGateway('refresh') }} disabled={busy !== null} data-dt2-cloud-refresh="">
-            <Icon name="refresh" size={15} />{busy === 'refresh' ? s.cloud.refreshing : s.cloud.refresh}
-          </button>
+          {!wizardOpen ? (
+            <div className="dt2-vs-manage-actions">
+              <button type="button" className="dt2-btn dt2-vs-import-open" onClick={() => { setWizardOpen(true); setNotice(null); setProblem(null) }} data-dt2-cloud-import-open="">
+                <Icon name="plus" size={15} />{w.open}
+              </button>
+              <button type="button" className="dt2-btn dt2-btn-quiet dt2-vs-gw-refresh" onClick={() => { void loadGateway('refresh') }} disabled={busy !== null} data-dt2-cloud-refresh="">
+                <Icon name="refresh" size={15} />{busy === 'refresh' ? s.cloud.refreshing : s.cloud.refresh}
+              </button>
+            </div>
+          ) : null}
         </div>
+        {wizardOpen ? (
+          <CloudImportWizard
+            gateway={gateway}
+            onClose={() => setWizardOpen(false)}
+            onImported={async () => {
+              const next = await gatewayState()
+              if (alive.current) setGateway(next)
+            }}
+          />
+        ) : (
+          <>
         <div className="dt2-vs-gw" data-online={gateway === null ? 'checking' : online ? '1' : '0'} role="status">
           <span className="dt2-vs-gw-dot" aria-hidden="true">{gateway === null ? null : <Icon name={online ? 'check' : 'alert'} size={13} />}</span>
           <div className="dt2-vs-gw-main">
@@ -173,7 +218,7 @@ export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): React
                       <div className="dt2-vs-tags">
                         {current ? <span className="dt2-vs-tag" data-tone="blue">{s.cloud.inUse}</span> : null}
                         <span className="dt2-vs-tag" data-tone="blue">{s.cloud.payg}</span>
-                        <span className="dt2-vs-tag" data-tone="amber">{s.cloud.modeCloud}</span>
+                        {voice.source === 'imported' ? <span className="dt2-vs-tag" data-tone="amber">{w.importedTag}</span> : null}
                         <span className="dt2-vs-tag">{voice.ready ? s.cloud.voiceReady : s.cloud.voiceNotReady}</span>
                       </div>
                     </div>
@@ -186,10 +231,24 @@ export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): React
                     <button type="button" className="dt2-btn dt2-vs-hear" aria-pressed={playing} onClick={() => { void hear(voice) }} disabled={busy !== null || !voice.ready} data-dt2-cloud-hear={voice.id}>
                       <Icon name={playing ? 'pause' : 'play'} size={15} />{sampling ? s.cloud.trying : playing ? s.cloud.stop : s.cloud.try}
                     </button>
-                    <button type="button" className={`dt2-btn dt2-vs-use${current ? ' dt2-vs-use-on' : ''}`} onClick={() => useVoice(voice)} disabled={current || !online || !voice.ready} data-dt2-cloud-use={voice.id}>
+                    <button type="button" className={`dt2-btn dt2-vs-use${current ? ' dt2-vs-use-on' : ''}`} onClick={() => useVoice(voice)} disabled={current || !voice.ready || (voice.source === 'gateway' && !online)} data-dt2-cloud-use={voice.id}>
                       <Icon name={current ? 'check' : 'globe'} size={15} />{current ? s.cloud.inUse : s.cloud.use}
                     </button>
-                    <ExternalLink href={ALIYUN_LINKS.cloning} tone="quiet">{s.cloud.consoleAction}</ExternalLink>
+                    <span className="dt2-vs-spacer" />
+                    {voice.source === 'imported' ? (
+                      confirmDelete === voice.id ? (
+                        <>
+                          <button type="button" className="dt2-btn dt2-btn-danger dt2-vs-confirm" onClick={() => { void removeVoice(voice) }} disabled={busy !== null}>{w.confirmRemove}</button>
+                          <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={w.cancel ?? 'cancel'} onClick={() => setConfirmDelete(null)}><Icon name="close" size={14} /></button>
+                        </>
+                      ) : (
+                        <button type="button" className="dt2-btn dt2-btn-quiet dt2-vs-del" aria-label={`${w.remove} ${voice.name}`} onClick={() => setConfirmDelete(voice.id)} disabled={busy !== null}>
+                          <Icon name="trash" size={15} /><span>{w.remove}</span>
+                        </button>
+                      )
+                    ) : (
+                      <ExternalLink href={ALIYUN_LINKS.cloning} tone="quiet">{s.cloud.consoleAction}</ExternalLink>
+                    )}
                   </div>
                 </article>
               )
@@ -197,6 +256,8 @@ export function CloudPanel({ onLocal }: { readonly onLocal: () => void }): React
           </div>
         ) : null}
         <p className="dt2-vs-manage-foot"><Icon name="alert" size={13} /><span>{s.cloud.consoleHint}</span></p>
+          </>
+        )}
       </section>
 
       <p className="dt2-vs-callout"><Icon name="alert" size={16} /><span>{s.cloud.independence}</span></p>

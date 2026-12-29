@@ -101,7 +101,11 @@ describe('云端音色的宿主路由', () => {
     expect(health.status).toBe(200)
     expect(JSON.parse(health.body.toString())).toEqual({
       ok: true, online: true, provider: 'bailian', model: 'qwen-audio-3.1-tts-flash', cloudVoiceId: cloudId,
-      voices: [{ id: 'sweetheart', name: '甜心少女', ready: true, provider: 'bailian', mode: 'bailian' }, { id: 'second-voice', name: '第二个声音', ready: true, provider: 'bailian', mode: 'bailian' }],
+      credentials: { available: false },
+      voices: [
+        { id: 'sweetheart', name: '甜心少女', cloudVoiceId: cloudId, model: 'qwen-audio-3.1-tts-flash', provider: 'bailian', mode: 'bailian', source: 'gateway', ready: true },
+        { id: 'second-voice', name: '第二个声音', cloudVoiceId: cloudId, model: 'qwen-audio-3.1-tts-flash', provider: 'bailian', mode: 'bailian', source: 'gateway', ready: true },
+      ],
     })
     const ok = await call(handler, '/speak', { text: '你好', voice: 'bailian:sweetheart' })
     expect(ok.status).toBe(200)
@@ -133,7 +137,7 @@ describe('云端音色的宿主路由', () => {
     const none = createVoiceHandler(speech)
     const missing = await call(none, '/speak', { text: '你好', voice: 'bailian:sweetheart' })
     expect([missing.status, JSON.parse(missing.body.toString()).error.code]).toEqual([502, 'bailian'])
-    expect(JSON.parse((await call(none, '/gateway')).body.toString())).toEqual({ ok: true, online: false, voices: [] })
+    expect(JSON.parse((await call(none, '/gateway')).body.toString())).toEqual({ ok: true, online: false, voices: [], credentials: { available: false } })
     expect((await call(failing, '/speak', { text: '你好', voice: 'bailian:x' })).status).toBe(400)
     expect((await call(failing, '/speak', { text: '你好', voice: 'bailian:../x' })).status).toBe(400)
     expect((await call(failing, '/speak', { text: '你好', voice: 'deepseek:sweetheart' })).status).toBe(400)

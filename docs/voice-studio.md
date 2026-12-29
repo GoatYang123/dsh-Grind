@@ -108,6 +108,7 @@
 - 导入文件上限 24 MB，音色库最多 24 个音色；音频或文本不会发到任何远端。
 - 单个音色的参考音频不会超过 60 秒；推荐 3–15 秒、单人、无背景音乐。
 - 删除音色会删掉上面 `voices/<id>/` 整个文件夹；原始导入文件若还留在别处，不会被碰。
+- 一键导入的云端音色另存为 `<数据目录>/cloud-voices.json`；本次新填的 API Key 单独存在 `cloud-secrets.json`（Unix 上尽量 0600；不回传浏览器、不进日志、不写进 `cloud-voices.json`）；合成句子缓存在 `cloud-cache/imported-<id>-*.wav`。留空复用网关 Key 时不会复制 Key，只记 `keySource: "gateway"`。
 - 本地音色没有账号、没有联网调用，不产生 DeepSeek 或阿里云费用。只消耗本机 CPU、内存和显存。
 
 ## 阿里云音色复刻（官方入口）
@@ -132,6 +133,12 @@
 
 - 入口在「谁来讲 → 云端音色（按量付费）」，选择值是 `bailian:sweetheart`；宿主端 `/diagnostic-tutor/voice/speak` 把文本 POST 给本机网关 `http://127.0.0.1:59765/speak`，由它转发百炼并缓存已合成的句子。
 - 「阿里云复刻」页新增 **云端音色管理** 卡片：显示网关在线状态（provider / 合成模型）、网关 `/voices` 暴露的云端音色（名称、模型、云端音色 ID、是否可用）；支持每条音色 **试听**（调用 `bailian:<id>` 路由并播放 WAV）、**设为声音**、**刷新状态**；网关离线时显示 **启动本机网关**（宿主执行原 `sweetheart/scripts/start_voice.ps1`，Windows 以外的平台尝试启动 `.venv/bin/python server.py`，随后轮询上线并刷新列表）。宿主只允许访问回环网关；创建、删除云端音色和用量查询仍在阿里云控制台。
+- **一键导入云端音色** 向导（云端音色管理卡片里的按钮）：
+  1. **连接百炼**：百炼 API Key 可留空——若 `<数据目录>/sweetheart/secrets/bailian.json` 已有 Key 和 API 地址，就直接复用；填新 Key 时单独保存。API 地址可选，只接受 `https://*.aliyuncs.com`，没有 `/api/v1` 会自动补上。
+  2. **音色信息**：名称、云端音色 ID（从百炼控制台复制）、合成模型（默认 `qwen-audio-3.1-tts-flash`）。
+  3. **试听并导入**：先用填好的 Key / API 地址 / 音色 ID / 模型真实合成一句试听；成功才保存（同时把试听缓存到本地），失败不留下记录；默认勾选「导入成功后设为当前导师声音」。成功后显示试听样音和「完成」。
+  - 导入的音色 ID 形如 `c-xxxxxxxx`，在「谁来讲 → 云端音色（按量付费）」里以 `bailian:c-xxxxxxxx` 出现；管理卡片里可再次试听、设为声音或分两步删除。删除只删插件自己的导入记录、对应 Key 和缓存，不动原有网关的「甜心少女」。
+  - 试听/导入失败会给出明确原因：Key 无效（401/403）、余额或额度不足、百炼忙（429/5xx）、连不上网络、返回不是音频、音色 ID 与模型不匹配等。
 - 网关地址可用环境变量 `SWEETHEART_VOICE_URL` 改；默认网关实现就是已有的 `C:\Users\YangGoat\.dsh\local-voices\sweetheart\server.py`（`config.json` 里 `backend: "bailian"`），API Key 和百炼音色编号都在它的 `secrets/` 和 `bailian-voice.json` 里，新版插件不读取也不复制这些凭据。
 - 启动 / 检查网关：`powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\YangGoat\.dsh\local-voices\sweetheart\scripts\start_voice.ps1"`，状态在 `http://127.0.0.1:59765/health`（`provider: "bailian"`）。界面请求 `/diagnostic-tutor/voice/gateway` 探测它是否在线；离线时那一句改用电脑自带声音并提示，之后会自动重试。
 - 计费：按阿里云百炼 `qwen-audio-3.1-tts-flash` 的实际 token 用量从阿里云账户扣费；网关缓存过的句子重听不重复计费。文字会经本机网关发给阿里云百炼，不发给 DeepSeek。
@@ -150,8 +157,10 @@
 | `GET /diagnostic-tutor/voice-studio/voices/:id/preview` | 返回已生成的试听 `audio/wav`，没有就 `404`。 |
 | `DELETE /diagnostic-tutor/voice-studio/voices/:id` | 删除音色文件夹；正在提炼的音色不准删（`409 busy`）。 |
 | `POST /diagnostic-tutor/voice-studio/local` | JSON `{ enabled: boolean }`。开/关本地克隆；关闭时结束工作进程、释放显存并写入 `voice-studio.json`。 |
-| `GET /diagnostic-tutor/voice/gateway` | 探测本机 59765 百炼网关是否在线，并返回 `{ ok, online, provider?, model?, cloudVoiceId?, voices: [{ id, name, ready, provider?, mode?, cloudVoiceId? }] }`（网关无 `/voices` 时退回 health 里的单音色）。 |
+| `GET /diagnostic-tutor/voice/gateway` | 探测本机 59765 百炼网关是否在线，并返回 `{ ok, online, provider?, model?, cloudVoiceId?, credentials: { available, apiBase? }, voices: [{ id, name, cloudVoiceId, model, provider, mode, source: "gateway" \| "imported", ready, createdAt? }] }`（网关无 `/voices` 时退回 health 里的单音色；`voices` 包含插件导入的云端音色；`credentials` 只说明本机是否已有可复用 Key 和 API 地址，不返回 Key）。 |
 | `POST /diagnostic-tutor/voice/gateway/start` | 让宿主启动已有的本机云端网关（定位 `sweetheart/scripts/start_voice.ps1` 或 `.venv/bin/python server.py`），等待上线后返回与 `/gateway` 相同结构；找不到启动脚本时返回 `online: false`，由界面提示手动启动。 |
+| `POST /diagnostic-tutor/voice/cloud-voices/import` | JSON `{ name, cloudVoiceId, model?, apiKey?, apiBase? }`。先用百炼 SpeechSynthesizer 真实合成试听验证，成功才保存并返回 `{ ok, voice, audioBase64 }`；Key 无效/余额不足/忙等分别返回 `no-account` / `no-balance` / `busy` 等代号，不保存半成品。最多 20 个导入音色。 |
+| `DELETE /diagnostic-tutor/voice/cloud-voices/:id` | 删除一个导入的云端音色（`c-xxxxxxxx`）、对应的存储 Key 和试听缓存；网关自带的「甜心少女」不可通过这个接口删除（404）。 |
 | `POST /diagnostic-tutor/voice/speak` | 既有接口。`voice` 接受 `stella`/`tide`（DeepSeek）、`bailian:sweetheart`（原有百炼网关）和 `local:<id>`（本地克隆）；本地错误代号是 `local-missing` / `local-busy` / `local-failed`，云端网关错误代号是 `bailian`，浏览器端据此换回系统语音。 |
 
 音色编号只允许 `^[a-z0-9][a-z0-9-]{2,39}$`；所有文件路径都由编号拼出，不接受客户端传路径。浏览器端的 `local:<id>` 会存进 `dsh-diagnostic-tutor:board` 的 `voice` 偏好；选中的本地音色被删掉或暂时不可用时自动退回自动挑选并提示原因。
@@ -191,7 +200,7 @@
 相关测试：
 
 ```powershell
-pnpm exec vitest run tests/lecture/voice-studio.test.ts tests/lecture/voice-engine.test.ts tests/lecture/voice-studio-ui.test.tsx tests/lecture/voice-local.test.ts tests/lecture/bailian-gateway.test.ts tests/lecture/speech.test.ts tests/lecture/voice.test.ts tests/lecture/voice-pick.test.tsx
+pnpm exec vitest run tests/lecture/voice-studio.test.ts tests/lecture/voice-engine.test.ts tests/lecture/voice-studio-ui.test.tsx tests/lecture/voice-local.test.ts tests/lecture/bailian-gateway.test.ts tests/lecture/cloud-voice-manager.test.ts tests/lecture/speech.test.ts tests/lecture/voice.test.ts tests/lecture/voice-pick.test.tsx
 ```
 
 ## 素材与许可

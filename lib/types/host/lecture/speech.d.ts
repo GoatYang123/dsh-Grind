@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { WebServerLike } from '../http.js';
 import { guarded } from '../trust-fence.js';
 import type { BailianCloudVoice, BailianGatewayHealth } from './bailian-gateway.js';
+import { CloudVoiceManager } from './cloud-voice-manager.js';
 import type { VoiceStudio } from './voice-studio.js';
 export declare const VOICE_PREFIX = "/diagnostic-tutor/voice";
 /** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
@@ -37,6 +38,6 @@ export interface BailianLike {
     voices?(): Promise<BailianCloudVoice[]>;
     speak(text: string, voiceId?: string): Promise<Buffer>;
 }
-export declare function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined, starter?: (() => boolean | Promise<boolean>) | undefined): ReturnType<typeof guarded>;
+export declare function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined, starter?: (() => boolean | Promise<boolean>) | undefined, cloud?: CloudVoiceManager | undefined): ReturnType<typeof guarded>;
 export declare const registerVoiceHttp: (ctx: Context, server: WebServerLike, studio?: VoiceStudio) => (() => void);
 //# sourceMappingURL=speech.d.ts.map

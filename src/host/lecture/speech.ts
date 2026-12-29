@@ -16,11 +16,14 @@ import { z } from 'zod'
 
 import { BAILIAN_VOICE_CHOICE_RE, bailianVoiceId, CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { LOCAL_VOICE_CHOICE, localVoiceId } from '../../model/lecture/voice-studio.js'
+import type { CloudVoiceView } from '../../model/lecture/cloud-voice.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
 import { BailianGateway, startLocalBailianGateway } from './bailian-gateway.js'
 import type { BailianCloudVoice, BailianGatewayHealth } from './bailian-gateway.js'
+import { CloudVoiceError, CloudVoiceManager } from './cloud-voice-manager.js'
 import { StudioError } from './voice-import.js'
+import { resolveRuntime } from './voice-runtime.js'
 import type { VoiceStudio } from './voice-studio.js'
 
 export const VOICE_PREFIX = '/diagnostic-tutor/voice'
@@ -162,19 +165,25 @@ export interface BailianLike {
   speak(text: string, voiceId?: string): Promise<Buffer>
 }
 
-async function gatewayPayload(gateway?: BailianLike): Promise<Record<string, unknown>> {
-  if (!gateway) return { ok: true, online: false, voices: [] }
+async function gatewayPayload(gateway?: BailianLike, cloud?: CloudVoiceManager): Promise<Record<string, unknown>> {
   const [health, listed] = await Promise.all([
-    gateway.health().catch((): BailianGatewayHealth => ({ online: false })),
-    gateway.voices ? gateway.voices().catch((): BailianCloudVoice[] => []) : Promise.resolve([]),
+    gateway ? gateway.health().catch((): BailianGatewayHealth => ({ online: false })) : Promise.resolve<BailianGatewayHealth>({ online: false }),
+    gateway?.voices ? gateway.voices().catch((): BailianCloudVoice[] => []) : Promise.resolve<BailianCloudVoice[]>([]),
   ])
-  const voices = listed.length > 0
+  const raw = listed.length > 0
     ? listed
     : health.online && health.voiceId
       ? [{ id: health.voiceId, name: health.displayName ?? '甜心少女', ready: true, provider: health.provider, mode: health.mode, cloudVoiceId: health.cloudVoiceId }]
       : []
+  const gatewayViews: CloudVoiceView[] = raw.map((voice) => ({
+    id: voice.id, name: voice.name, cloudVoiceId: voice.cloudVoiceId ?? health.cloudVoiceId ?? '', model: health.model ?? '',
+    provider: voice.provider ?? health.provider ?? 'bailian', mode: voice.mode ?? health.mode ?? 'bailian',
+    source: 'gateway', ready: health.online && voice.ready,
+  }))
+  const imported = cloud ? cloud.views() : []
   return {
-    ok: true, online: health.online, voices,
+    ok: true, online: health.online, voices: [...gatewayViews, ...imported],
+    credentials: cloud ? cloud.credentials() : { available: false },
     ...(health.provider ? { provider: health.provider } : {}),
     ...(health.model ? { model: health.model } : {}),
     ...(health.cloudVoiceId ? { cloudVoiceId: health.cloudVoiceId } : {}),
@@ -183,12 +192,23 @@ async function gatewayPayload(gateway?: BailianLike): Promise<Record<string, unk
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
 
-export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined, starter?: (() => boolean | Promise<boolean>) | undefined): ReturnType<typeof guarded> {
+function cloudStatus(code: string): number {
+  if (code === 'invalid-input' || code === 'no-key' || code === 'too-many' || code === 'gateway-voice') return 400
+  if (code === 'duplicate') return 409
+  if (code === 'not-found') return 404
+  if (code === 'no-account') return 401
+  if (code === 'no-balance') return 402
+  if (code === 'busy') return 429
+  if (code === 'offline' || code === 'failed') return 502
+  return 500
+}
+
+export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined, starter?: (() => boolean | Promise<boolean>) | undefined, cloud?: CloudVoiceManager | undefined): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)) }
   return guarded(async (req, res) => {
     const route = `${req.method ?? 'GET'} ${new URL(req.url ?? '/', 'http://127.0.0.1').pathname.replace(VOICE_PREFIX, '')}`
     if (route === 'GET /state') return json(res, 200, { ok: true, ready: await speech.keys.ready().catch(() => false) })
-    if (route === 'GET /gateway') return json(res, 200, await gatewayPayload(gateway))
+    if (route === 'GET /gateway') return json(res, 200, await gatewayPayload(gateway, cloud))
     if (route === 'POST /gateway/start') {
       const started = starter ? await Promise.resolve(starter()).catch(() => false) : false
       if (started && gateway) {
@@ -197,7 +217,28 @@ export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefine
           await pause(500)
         }
       }
-      return json(res, 200, await gatewayPayload(gateway))
+      return json(res, 200, await gatewayPayload(gateway, cloud))
+    }
+    if (route === 'POST /cloud-voices/import') {
+      if (!cloud) return json(res, 503, { ok: false, error: { code: 'unavailable', message: '云端音色管理暂时不可用。' } })
+      try {
+        const result = await cloud.importVoice(await readJson(req))
+        return json(res, 200, { ok: true, ...result })
+      } catch (error) {
+        if (error instanceof CloudVoiceError) return json(res, cloudStatus(error.code), { ok: false, error: { code: error.code, message: error.message } })
+        return json(res, 500, { ok: false, error: { code: 'failed', message: '导入失败，请稍后再试。' } })
+      }
+    }
+    const cloudDelete = /^DELETE \/cloud-voices\/(c-[a-f0-9]{8})$/.exec(route)
+    if (cloudDelete) {
+      if (!cloud) return json(res, 503, { ok: false, error: { code: 'unavailable', message: '云端音色管理暂时不可用。' } })
+      try {
+        cloud.removeVoice(cloudDelete[1]!)
+        return json(res, 200, { ok: true })
+      } catch (error) {
+        if (error instanceof CloudVoiceError) return json(res, cloudStatus(error.code), { ok: false, error: { code: error.code, message: error.message } })
+        return json(res, 500, { ok: false, error: { code: 'failed', message: '删除失败，请稍后再试。' } })
+      }
     }
     if (route !== 'POST /speak') return json(res, 404, { ok: false, error: { code: 'not-found' } })
     const parsed = Speak.safeParse(await readJson(req))
@@ -221,9 +262,10 @@ export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefine
     }
     const bailianId = bailianVoiceId(parsed.data.voice)
     if (bailianId !== undefined) {
-      if (!gateway) return json(res, 502, { ok: false, error: { code: 'bailian' } })
+      const imported = cloud?.has(bailianId) ?? false
+      if (!imported && !gateway) return json(res, 502, { ok: false, error: { code: 'bailian' } })
       try {
-        const wav = await gateway.speak(parsed.data.text, bailianId)
+        const wav = imported ? await cloud!.speak(bailianId, parsed.data.text) : await gateway!.speak(parsed.data.text, bailianId)
         res.statusCode = 200
         res.setHeader('content-type', 'audio/wav')
         res.setHeader('content-length', String(wav.length))
@@ -247,10 +289,12 @@ export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefine
     }
   })
 }
-export const registerVoiceHttp = (ctx: Context, server: WebServerLike, studio?: VoiceStudio): (() => void) =>
-  server.register({
+export const registerVoiceHttp = (ctx: Context, server: WebServerLike, studio?: VoiceStudio): (() => void) => {
+  const cloud = new CloudVoiceManager(studio ? studio.runtime.dataDir : resolveRuntime().dataDir)
+  return server.register({
     kind: 'prefix',
     path: VOICE_PREFIX,
     auth: 'required',
-    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined, new BailianGateway(), startLocalBailianGateway),
+    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined, new BailianGateway(), startLocalBailianGateway, cloud),
   })
+}

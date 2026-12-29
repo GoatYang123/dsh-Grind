@@ -104,6 +104,8 @@ The second tab links to Alibaba Cloud Bailian voice cloning: sign-in, creating a
 
 That tab also includes **Cloud voice management**: it shows whether the local cloud gateway is online and lists the voices it exposes (such as “Sweetheart · Bailian voice clone”, with its synthesis model and cloud voice ID). You can play a sample, make it the tutor’s voice or refresh the status; when the gateway is offline you can start the local gateway from here. Creating or deleting cloud voices and checking usage still happen in the Alibaba Cloud console.
 
+**Quick-import a cloud voice** opens a step-by-step wizard: connect to Bailian (leave the API Key blank to reuse the local gateway’s key) → enter a name, cloud voice ID and synthesis model → preview and import. Import verifies the voice by synthesizing a real sample first and saves only on success; imported voices can later be deleted. They appear in both Cloud voice management and under “Voice → Cloud voices (pay as you go)”.
+
 Setup, storage layout, endpoints and limitations are in [docs/voice-studio.md](docs/voice-studio.md) (Chinese).
 
 ### Other things it does
