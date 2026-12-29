@@ -119,7 +119,7 @@ describe('白板里的本地音色', () => {
     const said: string[] = []
     const backup: Voice = { silent: false, speak: (text, { onEnd }) => { said.push(text); onEnd(); return () => undefined } }
     const trouble = vi.fn()
-    const voice = bailianVoice(backup, trouble)
+    const voice = bailianVoice('sweetheart', backup, trouble)
     const fallback = options()
     voice.speak('云端这一句', fallback.value)
     await settle()

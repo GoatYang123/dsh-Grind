@@ -5,7 +5,7 @@
  */
 import { asRead } from '../../model/lecture/readings.js'
 import { speechMs } from '../../model/lecture/timing.js'
-import { BAILIAN_VOICES, CLOUD_VOICES } from '../../model/lecture/timing.js'
+import { bailianVoiceId, CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { localVoiceId } from '../../model/lecture/voice-studio.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { bailianVoice, cloudVoice, localVoice } from './cloud-voice.js'
@@ -83,11 +83,11 @@ export async function listVoices(locale: Locale): Promise<{ name: string; good: 
 export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem) => void): Promise<Voice | undefined> {
   const own = await systemVoice(locale, choice.startsWith('system:') ? choice.slice(7) : undefined)
   const cloud = CLOUD_VOICES.find((id) => choice === `deepseek:${id}`)
-  const bailian = BAILIAN_VOICES.find((id) => choice === `bailian:${id}`)
+  const bailian = bailianVoiceId(choice)
   const local = localVoiceId(choice)
   const voice = local !== undefined
     ? localVoice(local, own, onTrouble)
-    : bailian !== undefined ? bailianVoice(own, onTrouble) : cloud ? cloudVoice(cloud, own, onTrouble) : own
+    : bailian !== undefined ? bailianVoice(bailian, own, onTrouble) : cloud ? cloudVoice(cloud, own, onTrouble) : own
   return voice && locale === 'zh' ? wellRead(voice) : voice
 }
 

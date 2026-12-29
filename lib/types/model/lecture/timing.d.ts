@@ -11,4 +11,8 @@ export type CloudVoice = (typeof CLOUD_VOICES)[number];
 /** 由本机网关转发到阿里云百炼的云端复刻音色，按量付费；选择写成 `bailian:<id>`。 */
 export declare const BAILIAN_VOICES: readonly ["sweetheart"];
 export type BailianVoice = (typeof BAILIAN_VOICES)[number];
+/** `bailian:<id>`：本机云端网关暴露的音色。 */
+export declare const BAILIAN_VOICE_CHOICE_RE: RegExp;
+export declare function bailianVoiceId(choice: string): string | undefined;
+export declare const bailianChoice: (id: string) => string;
 //# sourceMappingURL=timing.d.ts.map

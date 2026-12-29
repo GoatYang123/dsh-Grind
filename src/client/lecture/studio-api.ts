@@ -9,6 +9,74 @@ export class StudioApiError extends Error {
   }
 }
 
+/** 本机云端网关暴露的一个云端音色。 */
+export interface CloudGatewayVoice {
+  readonly id: string
+  readonly name: string
+  readonly ready: boolean
+  readonly provider?: string | undefined
+  readonly model?: string | undefined
+  readonly mode?: string | undefined
+  readonly cloudVoiceId?: string | undefined
+}
+
+export interface CloudGatewayState {
+  readonly online: boolean
+  readonly provider?: string | undefined
+  readonly model?: string | undefined
+  readonly cloudVoiceId?: string | undefined
+  readonly voices: readonly CloudGatewayVoice[]
+}
+
+const OFFLINE_GATEWAY: CloudGatewayState = { online: false, voices: [] }
+
+function gatewayOf(body: unknown): CloudGatewayState {
+  if (!body || typeof body !== 'object') return OFFLINE_GATEWAY
+  const value = body as Record<string, unknown>
+  const rawVoices = Array.isArray(value.voices) ? value.voices : []
+  const voices: CloudGatewayVoice[] = []
+  for (const item of rawVoices) {
+    if (!item || typeof item !== 'object') continue
+    const voice = item as Record<string, unknown>
+    const id = typeof voice.id === 'string' ? voice.id : ''
+    if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(id)) continue
+    voices.push({
+      id,
+      name: typeof voice.name === 'string' && voice.name.trim() ? voice.name : id,
+      ready: voice.ready === true,
+      provider: typeof voice.provider === 'string' ? voice.provider : undefined,
+      model: typeof voice.model === 'string' ? voice.model : undefined,
+      mode: typeof voice.mode === 'string' ? voice.mode : undefined,
+      cloudVoiceId: typeof voice.cloudVoiceId === 'string' ? voice.cloudVoiceId : undefined,
+    })
+  }
+  return {
+    online: value.online === true,
+    provider: typeof value.provider === 'string' ? value.provider : undefined,
+    model: typeof value.model === 'string' ? value.model : undefined,
+    cloudVoiceId: typeof value.cloudVoiceId === 'string' ? value.cloudVoiceId : undefined,
+    voices,
+  }
+}
+
+async function gatewayRequest(path: string, init: RequestInit, ms: number): Promise<CloudGatewayState> {
+  try {
+    const response = await fetch(path, { ...init, headers: { accept: 'application/json', ...(init.headers ?? {}) }, signal: timeoutOf(ms) as AbortSignal })
+    if (!response.ok) return OFFLINE_GATEWAY
+    return gatewayOf(await response.json())
+  } catch {
+    return OFFLINE_GATEWAY
+  }
+}
+
+/** 云端音色管理用：状态 + 网关暴露的音色列表。 */
+export const gatewayState = (): Promise<CloudGatewayState> =>
+  gatewayRequest('/diagnostic-tutor/voice/gateway', { method: 'GET' }, 8000)
+
+/** 网关离线时调用：让宿主启动已有的本机 59765 网关，等它上线后返回新状态。 */
+export const startCloudGateway = (): Promise<CloudGatewayState> =>
+  gatewayRequest('/diagnostic-tutor/voice/gateway/start', { method: 'POST' }, 30_000)
+
 function timeoutOf(ms: number): AbortSignal | undefined {
   return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined
 }

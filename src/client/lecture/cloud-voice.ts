@@ -30,11 +30,6 @@ export async function cloudReady(): Promise<boolean> {
   try { return ((await (await fetch(`${BASE}/state`)).json()) as { ready?: boolean }).ready === true } catch { return false }
 }
 
-/** 本机百炼网关（旧实现的「甜心少女 · 百炼声音复刻」）是否在线。 */
-export async function bailianReady(): Promise<boolean> {
-  try { return ((await (await fetch(`${BASE}/gateway`)).json()) as { online?: boolean }).online === true } catch { return false }
-}
-
 async function clip(text: string, voice: string): Promise<string> {
   const reply = await fetch(`${BASE}/speak`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice }) })
   if (!reply.ok) throw new Error(((await reply.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code ?? 'failed')
@@ -131,12 +126,12 @@ export function localVoice(id: string, backup: Voice | undefined, onTrouble: (pr
 }
 
 /** 原本的「甜心少女 · 百炼声音复刻」：走本机 59765 网关转发到阿里云百炼，按量计费。 */
-export function bailianVoice(backup: Voice | undefined, onTrouble: (problem: CloudProblem) => void): Voice {
+export function bailianVoice(voiceId: string, backup: Voice | undefined, onTrouble: (problem: CloudProblem) => void): Voice {
   return remoteVoice({
-    voice: 'bailian:sweetheart', backup, onTrouble,
+    voice: `bailian:${voiceId}`, backup, onTrouble,
     waitMs: BAILIAN_WAIT_MS, againMs: BAILIAN_WAIT_AGAIN_MS, rests: BAILIAN_RESTS_MS,
     permanent: [], timeoutProblem: 'bailian', failureProblem: 'bailian',
-    mapProblem: (raw) => (raw === 'bailian' ? 'bailian' : 'bailian'),
+    mapProblem: () => 'bailian',
   })
 }
 

@@ -131,6 +131,7 @@
 ## 原有的云端音色（甜心少女 · 百炼声音复刻）
 
 - 入口在「谁来讲 → 云端音色（按量付费）」，选择值是 `bailian:sweetheart`；宿主端 `/diagnostic-tutor/voice/speak` 把文本 POST 给本机网关 `http://127.0.0.1:59765/speak`，由它转发百炼并缓存已合成的句子。
+- 「阿里云复刻」页新增 **云端音色管理** 卡片：显示网关在线状态（provider / 合成模型）、网关 `/voices` 暴露的云端音色（名称、模型、云端音色 ID、是否可用）；支持每条音色 **试听**（调用 `bailian:<id>` 路由并播放 WAV）、**设为声音**、**刷新状态**；网关离线时显示 **启动本机网关**（宿主执行原 `sweetheart/scripts/start_voice.ps1`，Windows 以外的平台尝试启动 `.venv/bin/python server.py`，随后轮询上线并刷新列表）。宿主只允许访问回环网关；创建、删除云端音色和用量查询仍在阿里云控制台。
 - 网关地址可用环境变量 `SWEETHEART_VOICE_URL` 改；默认网关实现就是已有的 `C:\Users\YangGoat\.dsh\local-voices\sweetheart\server.py`（`config.json` 里 `backend: "bailian"`），API Key 和百炼音色编号都在它的 `secrets/` 和 `bailian-voice.json` 里，新版插件不读取也不复制这些凭据。
 - 启动 / 检查网关：`powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\YangGoat\.dsh\local-voices\sweetheart\scripts\start_voice.ps1"`，状态在 `http://127.0.0.1:59765/health`（`provider: "bailian"`）。界面请求 `/diagnostic-tutor/voice/gateway` 探测它是否在线；离线时那一句改用电脑自带声音并提示，之后会自动重试。
 - 计费：按阿里云百炼 `qwen-audio-3.1-tts-flash` 的实际 token 用量从阿里云账户扣费；网关缓存过的句子重听不重复计费。文字会经本机网关发给阿里云百炼，不发给 DeepSeek。
@@ -149,7 +150,8 @@
 | `GET /diagnostic-tutor/voice-studio/voices/:id/preview` | 返回已生成的试听 `audio/wav`，没有就 `404`。 |
 | `DELETE /diagnostic-tutor/voice-studio/voices/:id` | 删除音色文件夹；正在提炼的音色不准删（`409 busy`）。 |
 | `POST /diagnostic-tutor/voice-studio/local` | JSON `{ enabled: boolean }`。开/关本地克隆；关闭时结束工作进程、释放显存并写入 `voice-studio.json`。 |
-| `GET /diagnostic-tutor/voice/gateway` | 探测本机 59765 百炼网关是否在线，返回 `{ ok, online, provider?, model? }`。 |
+| `GET /diagnostic-tutor/voice/gateway` | 探测本机 59765 百炼网关是否在线，并返回 `{ ok, online, provider?, model?, cloudVoiceId?, voices: [{ id, name, ready, provider?, mode?, cloudVoiceId? }] }`（网关无 `/voices` 时退回 health 里的单音色）。 |
+| `POST /diagnostic-tutor/voice/gateway/start` | 让宿主启动已有的本机云端网关（定位 `sweetheart/scripts/start_voice.ps1` 或 `.venv/bin/python server.py`），等待上线后返回与 `/gateway` 相同结构；找不到启动脚本时返回 `online: false`，由界面提示手动启动。 |
 | `POST /diagnostic-tutor/voice/speak` | 既有接口。`voice` 接受 `stella`/`tide`（DeepSeek）、`bailian:sweetheart`（原有百炼网关）和 `local:<id>`（本地克隆）；本地错误代号是 `local-missing` / `local-busy` / `local-failed`，云端网关错误代号是 `bailian`，浏览器端据此换回系统语音。 |
 
 音色编号只允许 `^[a-z0-9][a-z0-9-]{2,39}$`；所有文件路径都由编号拼出，不接受客户端传路径。浏览器端的 `local:<id>` 会存进 `dsh-diagnostic-tutor:board` 的 `voice` 偏好；选中的本地音色被删掉或暂时不可用时自动退回自动挑选并提示原因。
@@ -189,7 +191,7 @@
 相关测试：
 
 ```powershell
-pnpm exec vitest run tests/lecture/voice-studio.test.ts tests/lecture/voice-engine.test.ts tests/lecture/voice-studio-ui.test.tsx tests/lecture/voice-local.test.ts tests/lecture/speech.test.ts tests/lecture/voice.test.ts tests/lecture/voice-pick.test.tsx
+pnpm exec vitest run tests/lecture/voice-studio.test.ts tests/lecture/voice-engine.test.ts tests/lecture/voice-studio-ui.test.tsx tests/lecture/voice-local.test.ts tests/lecture/bailian-gateway.test.ts tests/lecture/speech.test.ts tests/lecture/voice.test.ts tests/lecture/voice-pick.test.tsx
 ```
 
 ## 素材与许可

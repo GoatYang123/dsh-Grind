@@ -124,8 +124,14 @@ afterEach(async () => {
 
 describe('声音工坊 · 阿里云入口', () => {
   it('三个官方入口（登录、音色复刻、充值/余额）都是新标签页打开的阿里云官方链接，不把密码交给插件', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      calls.push({ url: String(url) })
+    const cloudId = 'qwen-audio-3.1-tts-flash-sweetheart-6e1d1c8145b24114823798c0d94f09e4'
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const target = String(url)
+      calls.push({ url: target, init })
+      if (target.endsWith('/voice/gateway')) {
+        return json({ ok: true, online: true, provider: 'bailian', model: 'qwen-audio-3.1-tts-flash', cloudVoiceId: cloudId, voices: [{ id: 'sweetheart', name: '甜心少女', ready: true, provider: 'bailian', mode: 'bailian', cloudVoiceId: cloudId }] })
+      }
+      if (target.endsWith('/voice/speak')) return new Response(wav().buffer as ArrayBuffer, { status: 200, headers: { 'content-type': 'audio/wav' } })
       return json(emptyState())
     }))
     const box = await paint(<VoiceStudioPanel onClose={() => {}} initialTab="cloud" />)
@@ -133,6 +139,24 @@ describe('声音工坊 · 阿里云入口', () => {
     const dialog = box.querySelector('[role="dialog"]')
     expect(dialog?.getAttribute('aria-modal')).toBe('true')
     expect(box.textContent).toContain('目前官方支持列表不包含开源 Qwen3-TTS')
+    // 云端音色管理：显示网关状态、已配置的音色，可以试听和设为声音。
+    await waitFor(() => {
+      expect(box.textContent).toContain('云端音色管理')
+      expect(box.textContent).toContain('本机云端网关已连接')
+      expect(box.querySelector('[data-dt2-cloud-voice="sweetheart"]')).toBeTruthy()
+    })
+    const cloudCard = box.querySelector('[data-dt2-cloud-voice="sweetheart"]') as HTMLElement
+    expect(cloudCard.textContent).toContain('甜心少女 · 百炼声音复刻')
+    expect(cloudCard.textContent).toContain('qwen-audio-3.1-tts-flash')
+    expect(cloudCard.textContent).toContain('按量付费')
+    expect(cloudCard.textContent).toContain('云端音色 ID')
+    await click(cloudCard.querySelector('[data-dt2-cloud-hear]'))
+    await waitFor(() => { expect(FakeAudio.made.some((audio) => audio.src === 'blob:studio-test')).toBe(true) })
+    const speakCall = calls.find((call) => call.url.endsWith('/voice/speak'))
+    expect(JSON.parse(String(speakCall?.init?.body))).toEqual({ text: '你好，我是你的导师。我们一边画，一边把它弄明白。', voice: 'bailian:sweetheart' })
+    await click(cloudCard.querySelector('[data-dt2-cloud-use]'))
+    expect(boardPrefs().voice).toBe('bailian:sweetheart')
+    await waitFor(() => { expect(box.textContent).toContain('已把「甜心少女 · 百炼声音复刻」设为导师的声音。') })
     const links = [...box.querySelectorAll('a')]
     const hrefs = links.map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual(expect.arrayContaining([ALIYUN_LINKS.login, ALIYUN_LINKS.cloning, ALIYUN_LINKS.recharge, ALIYUN_LINKS.billing, ALIYUN_LINKS.docs, ALIYUN_LINKS.billingDocs, ALIYUN_LINKS.qwenGithub]))
@@ -146,11 +170,39 @@ describe('声音工坊 · 阿里云入口', () => {
     expect(links.find((link) => link.textContent?.includes('去充值'))?.getAttribute('href')).toBe(ALIYUN_LINKS.recharge)
     expect(links.find((link) => link.textContent?.includes('查看余额与账单'))?.getAttribute('href')).toBe(ALIYUN_LINKS.billing)
     // 插件自己只请求本机同源接口，没有去打开或提交任何阿里云地址。
-    expect(calls.every((call) => call.url.startsWith('/diagnostic-tutor/voice-studio'))).toBe(true)
+    expect(calls.every((call) => call.url.startsWith('/diagnostic-tutor/voice-studio') || call.url.startsWith('/diagnostic-tutor/voice/'))).toBe(true)
     expect(calls.some((call) => call.url.includes('aliyun'))).toBe(false)
     // 切回本地克隆不丢训练区。
     await click(box.querySelector('[data-dt2-vs-tab="local"]'))
     expect(box.textContent).toContain('导入示范音频')
+  })
+
+  it('云端音色管理：网关离线时给出启动按钮，启动后列出云端音色并可试听、设为声音', async () => {
+    let up = false
+    const cloudId = 'qwen-audio-3.1-tts-flash-sweetheart-6e1d1c8145b24114823798c0d94f09e4'
+    const online = () => ({ ok: true, online: true, provider: 'bailian', model: 'qwen-audio-3.1-tts-flash', cloudVoiceId: cloudId, voices: [{ id: 'sweetheart', name: '甜心少女', ready: true, provider: 'bailian', mode: 'bailian', cloudVoiceId: cloudId }] })
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const target = String(url)
+      calls.push({ url: target, init })
+      if (target.endsWith('/voice/gateway')) return json(up ? online() : { ok: true, online: false, voices: [] })
+      if (target.endsWith('/voice/gateway/start')) { up = true; return json(online()) }
+      if (target.endsWith('/voice-studio/state')) return json(emptyState())
+      throw new Error(`unexpected request: ${target}`)
+    }))
+    const box = await paint(<VoiceStudioPanel onClose={() => {}} initialTab="cloud" />)
+    await waitFor(() => {
+      expect(box.textContent).toContain('本机云端网关未连接')
+      expect(box.querySelector('[data-dt2-cloud-start]')).toBeTruthy()
+    })
+    expect(box.querySelector('[data-dt2-cloud-voice]')).toBeNull()
+    await click(box.querySelector('[data-dt2-cloud-start]'))
+    await waitFor(() => {
+      expect(calls.some((call) => call.url.endsWith('/voice/gateway/start') && call.init?.method === 'POST')).toBe(true)
+      expect(box.textContent).toContain('本机云端网关已连接')
+      expect(box.querySelector('[data-dt2-cloud-voice="sweetheart"]')).toBeTruthy()
+    })
+    await click(box.querySelector('[data-dt2-cloud-use="sweetheart"]'))
+    expect(boardPrefs().voice).toBe('bailian:sweetheart')
   })
 })
 

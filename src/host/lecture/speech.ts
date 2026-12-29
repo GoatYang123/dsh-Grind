@@ -14,12 +14,12 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 
-import { CLOUD_VOICES } from '../../model/lecture/timing.js'
+import { BAILIAN_VOICE_CHOICE_RE, bailianVoiceId, CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { LOCAL_VOICE_CHOICE, localVoiceId } from '../../model/lecture/voice-studio.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
-import { BAILIAN_VOICE_CHOICE, BailianGateway } from './bailian-gateway.js'
-import type { BailianGatewayHealth } from './bailian-gateway.js'
+import { BailianGateway, startLocalBailianGateway } from './bailian-gateway.js'
+import type { BailianCloudVoice, BailianGatewayHealth } from './bailian-gateway.js'
 import { StudioError } from './voice-import.js'
 import type { VoiceStudio } from './voice-studio.js'
 
@@ -31,7 +31,7 @@ const KEEP_BYTES = 300 * 1024 * 1024
 const AGAIN_MS = 500
 const LOG = 'trouble.log'
 const LOG_LINES = 200
-const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.union([z.enum(CLOUD_VOICES), z.literal(BAILIAN_VOICE_CHOICE), z.string().regex(LOCAL_VOICE_CHOICE)]) })
+const Speak = z.object({ text: z.string().trim().min(1).max(1000), voice: z.union([z.enum(CLOUD_VOICES), z.string().regex(BAILIAN_VOICE_CHOICE_RE), z.string().regex(LOCAL_VOICE_CHOICE)]) })
 
 /** `offline`：根本没连上。`failed`：连上了，对方出了错，或者回来的不是声音。 */
 export type SpeechProblem = 'no-account' | 'no-balance' | 'busy' | 'offline' | 'failed' | 'bailian'
@@ -158,17 +158,46 @@ export type LocalSpeak = (id: string, text: string) => Promise<Buffer>
 /** 旧版就有的本机百炼网关（默认 127.0.0.1:59765），供测试替换。 */
 export interface BailianLike {
   health(): Promise<BailianGatewayHealth>
-  speak(text: string): Promise<Buffer>
+  voices?(): Promise<BailianCloudVoice[]>
+  speak(text: string, voiceId?: string): Promise<Buffer>
 }
 
-export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined): ReturnType<typeof guarded> {
+async function gatewayPayload(gateway?: BailianLike): Promise<Record<string, unknown>> {
+  if (!gateway) return { ok: true, online: false, voices: [] }
+  const [health, listed] = await Promise.all([
+    gateway.health().catch((): BailianGatewayHealth => ({ online: false })),
+    gateway.voices ? gateway.voices().catch((): BailianCloudVoice[] => []) : Promise.resolve([]),
+  ])
+  const voices = listed.length > 0
+    ? listed
+    : health.online && health.voiceId
+      ? [{ id: health.voiceId, name: health.displayName ?? '甜心少女', ready: true, provider: health.provider, mode: health.mode, cloudVoiceId: health.cloudVoiceId }]
+      : []
+  return {
+    ok: true, online: health.online, voices,
+    ...(health.provider ? { provider: health.provider } : {}),
+    ...(health.model ? { model: health.model } : {}),
+    ...(health.cloudVoiceId ? { cloudVoiceId: health.cloudVoiceId } : {}),
+  }
+}
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
+
+export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefined, gateway?: BailianLike | undefined, starter?: (() => boolean | Promise<boolean>) | undefined): ReturnType<typeof guarded> {
   const json = (res: ServerResponse, status: number, body: unknown): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)) }
   return guarded(async (req, res) => {
     const route = `${req.method ?? 'GET'} ${new URL(req.url ?? '/', 'http://127.0.0.1').pathname.replace(VOICE_PREFIX, '')}`
     if (route === 'GET /state') return json(res, 200, { ok: true, ready: await speech.keys.ready().catch(() => false) })
-    if (route === 'GET /gateway') {
-      const health: BailianGatewayHealth = gateway ? await gateway.health().catch(() => ({ online: false })) : { online: false }
-      return json(res, 200, { ok: true, online: health.online, ...(health.provider ? { provider: health.provider } : {}), ...(health.model ? { model: health.model } : {}) })
+    if (route === 'GET /gateway') return json(res, 200, await gatewayPayload(gateway))
+    if (route === 'POST /gateway/start') {
+      const started = starter ? await Promise.resolve(starter()).catch(() => false) : false
+      if (started && gateway) {
+        for (let tries = 0; tries < 16; tries += 1) {
+          if ((await gateway.health().catch(() => ({ online: false }))).online) break
+          await pause(500)
+        }
+      }
+      return json(res, 200, await gatewayPayload(gateway))
     }
     if (route !== 'POST /speak') return json(res, 404, { ok: false, error: { code: 'not-found' } })
     const parsed = Speak.safeParse(await readJson(req))
@@ -190,15 +219,16 @@ export function createVoiceHandler(speech: Speech, local?: LocalSpeak | undefine
       }
       return
     }
-    if (parsed.data.voice === BAILIAN_VOICE_CHOICE) {
+    const bailianId = bailianVoiceId(parsed.data.voice)
+    if (bailianId !== undefined) {
       if (!gateway) return json(res, 502, { ok: false, error: { code: 'bailian' } })
       try {
-        const wav = await gateway.speak(parsed.data.text)
+        const wav = await gateway.speak(parsed.data.text, bailianId)
         res.statusCode = 200
         res.setHeader('content-type', 'audio/wav')
         res.setHeader('content-length', String(wav.length))
         res.setHeader('cache-control', 'no-store')
-        res.setHeader('x-voice-id', BAILIAN_VOICE_CHOICE)
+        res.setHeader('x-voice-id', `bailian:${bailianId}`)
         res.end(wav)
       } catch {
         json(res, 502, { ok: false, error: { code: 'bailian' } })
@@ -222,5 +252,5 @@ export const registerVoiceHttp = (ctx: Context, server: WebServerLike, studio?: 
     kind: 'prefix',
     path: VOICE_PREFIX,
     auth: 'required',
-    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined, new BailianGateway()),
+    handler: createVoiceHandler(new Speech(apiKey(ctx)), studio ? (id, text) => studio.speak(id, text) : undefined, new BailianGateway(), startLocalBailianGateway),
   })
