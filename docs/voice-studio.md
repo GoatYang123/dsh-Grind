@@ -139,8 +139,8 @@
   3. **试听并导入**：先用填好的 Key / API 地址 / 音色 ID / 模型真实合成一句试听；成功才保存（同时把试听缓存到本地），失败不留下记录；默认勾选「导入成功后设为当前导师声音」。成功后显示试听样音和「完成」。
   - 导入的音色 ID 形如 `c-xxxxxxxx`，在「谁来讲 → 云端音色（按量付费）」里以 `bailian:c-xxxxxxxx` 出现；管理卡片里可再次试听、设为声音或分两步删除。删除只删插件自己的导入记录、对应 Key 和缓存，不动原有网关的「甜心少女」。
   - 试听/导入失败会给出明确原因：Key 无效（401/403）、余额或额度不足、百炼忙（429/5xx）、连不上网络、返回不是音频、音色 ID 与模型不匹配等。
-- 网关地址可用环境变量 `SWEETHEART_VOICE_URL` 改；默认网关实现就是已有的 `C:\Users\YangGoat\.dsh\local-voices\sweetheart\server.py`（`config.json` 里 `backend: "bailian"`），API Key 和百炼音色编号都在它的 `secrets/` 和 `bailian-voice.json` 里，新版插件不读取也不复制这些凭据。
-- 启动 / 检查网关：`powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\YangGoat\.dsh\local-voices\sweetheart\scripts\start_voice.ps1"`，状态在 `http://127.0.0.1:59765/health`（`provider: "bailian"`）。界面请求 `/diagnostic-tutor/voice/gateway` 探测它是否在线；离线时那一句改用电脑自带声音并提示，之后会自动重试。
+- 网关地址可用环境变量 `SWEETHEART_VOICE_URL` 改；默认网关实现就是已有的 `<数据目录>/sweetheart/server.py`（`config.json` 里 `backend: "bailian"`），API Key 和百炼音色编号都在它的 `secrets/` 和 `bailian-voice.json` 里，新版插件不读取也不复制这些凭据。
+- 启动 / 检查网关：`powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\.dsh\local-voices\sweetheart\scripts\start_voice.ps1"`，状态在 `http://127.0.0.1:59765/health`（`provider: "bailian"`）。界面请求 `/diagnostic-tutor/voice/gateway` 探测它是否在线；离线时那一句改用电脑自带声音并提示，之后会自动重试。
 - 计费：按阿里云百炼 `qwen-audio-3.1-tts-flash` 的实际 token 用量从阿里云账户扣费；网关缓存过的句子重听不重复计费。文字会经本机网关发给阿里云百炼，不发给 DeepSeek。
 
 ## 接口（给维护者）
